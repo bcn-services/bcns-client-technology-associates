@@ -54,9 +54,16 @@ const canonical = (v: string | null, list: string[]) =>
   v === null ? null : list.find((x) => x.toLowerCase() === v.toLowerCase()) ?? v;
 
 type Attorneys = { id: number; name: string }[];
-const attyText = (fd: FormData) => String(fd.get("inqattyname") ?? "").trim() || null;
+const trimmed = (v: unknown) => String(v ?? "").trim() || null;
 /** Attorney typed text needs the tblattorney list only when it is new: blank or unchanged-on-edit text never looks anything up. */
-const needsAttorneys = (fd: FormData, orig: InquiryRow | null) => attyText(fd) !== null && attyText(fd) !== (orig?.inqattyname ?? null);
+const needsAttorneys = (fd: FormData, orig: InquiryRow | null) => trimmed(fd.get("inqattyname")) !== null && trimmed(fd.get("inqattyname")) !== trimmed(orig?.inqattyname);
+
+/** The attorney list for matching typed text. A failed lookup must not block the save: the text is kept, `inqattyid` is cleared. */
+async function lookupAttorneys(db: Db): Promise<Attorneys> {
+  const { data, error } = await db.from("tblattorney").select("attyid, attyfirstname, attylastname");
+  if (error) return [];
+  return (data ?? []).map((r) => ({ id: r.attyid, name: `${r.attylastname}, ${r.attyfirstname}` }));
+}
 
 /**
  * Attorney is free text (`inqattyname`). An exact (case-insensitive) match to a listed attorney also sets `inqattyid` so the
@@ -81,9 +88,11 @@ export function parseInquiryForm(fd: FormData, attorneys: Attorneys = [], orig: 
   values.inqtime = time === null ? null : time.length === 5 ? `${time}:00` : time; // matches Postgres' "HH:MM:SS" so the diff is stable
 
   const typed = values.inqattyname as string | null;
-  if (orig && typed === (orig.inqattyname ?? null)) values.inqattyid = orig.inqattyid ?? null;
+  if (orig && typed === trimmed(orig.inqattyname)) values.inqattyid = orig.inqattyid ?? null;
   else {
-    const hit = typed === null ? undefined : attorneys.find((a) => a.name.toLowerCase() === typed.toLowerCase());
+    // Two attorneys with the same "Last, First" are ambiguous: keep the text, set no id.
+    const hits = typed === null ? [] : attorneys.filter((a) => a.name.toLowerCase() === typed.toLowerCase());
+    const hit = hits.length === 1 ? hits[0] : undefined;
     values.inqattyname = hit ? hit.name : typed;
     values.inqattyid = hit ? hit.id : null;
   }
@@ -103,7 +112,7 @@ export function changedColumns(values: InquiryValues, row: InquiryRow): Partial<
 }
 
 export async function createInquiry(db: Db, fd: FormData): Promise<Result<{ id: number }>> {
-  const p = parseInquiryForm(fd, needsAttorneys(fd, null) ? (await loadInquiryOptions(db)).attorneys : []);
+  const p = parseInquiryForm(fd, needsAttorneys(fd, null) ? await lookupAttorneys(db) : []);
   if (!p.ok) return p;
   const { data, error } = await db.from("tblinquiry").insert(p.values).select("id").single();
   if (error) return { ok: false, error: `Could not create inquiry: ${error.message}` };
@@ -126,7 +135,7 @@ export async function updateInquiry(db: Db, id: number, fd: FormData): Promise<R
   if (!row) return { ok: false, error: "Inquiry not found." };
   // Diff against the row the form loaded (`__orig`), so a stale tab can't revert another tab's edits; else the live row.
   const base = origRow(fd.get("__orig")) ?? row;
-  const p = parseInquiryForm(fd, needsAttorneys(fd, base) ? (await loadInquiryOptions(db)).attorneys : [], base);
+  const p = parseInquiryForm(fd, needsAttorneys(fd, base) ? await lookupAttorneys(db) : [], base);
   if (!p.ok) return p;
   const diff = changedColumns(p.values, base);
   const changed = Object.keys(diff);

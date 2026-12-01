@@ -94,10 +94,14 @@ test("ticket 16: attorney text unchanged from the loaded row keeps the loaded in
   assert.equal(parseInquiryForm(form({ inqattyname: "Pat Q" }), [], { inqattyname: "Pat Q", inqattyid: 1 }).values.inqattyid, 1);
   assert.equal(parseInquiryForm(form({ inqattyname: "Other" }), [], { inqattyname: "Pat Q", inqattyid: 1 }).values.inqattyid, null);
   assert.equal(parseInquiryForm(form({ inqattyname: "" }), [], { inqattyname: "Pat Q", inqattyid: 1 }).values.inqattyid, null, "clearing the text clears the id");
+  // Legacy rows stored with padding or "" are still "unchanged" when the form posts the same text back.
+  assert.equal(parseInquiryForm(form({ inqattyname: "Pat Q " }), [], { inqattyname: "Pat Q ", inqattyid: 1 }).values.inqattyid, 1);
+  assert.equal(parseInquiryForm(form(), [], { inqattyname: "", inqattyid: 1 }).values.inqattyid, 1);
+  assert.equal(parseInquiryForm(form({ inqattyname: "Smith, Pat" }), [...ATTYS, { id: 8, name: "Smith, Pat" }]).values.inqattyid, null, "ambiguous match sets no id");
 });
 
 test("ticket 16: createInquiry/updateInquiry look attorneys up only for new typed text, and resolve the match", async () => {
-  const rows = { order: { data: [{ attyid: 7, attylastname: "Smith", attyfirstname: "Pat", branch: "x" }], error: null } };
+  const rows = { select: { data: [{ attyid: 7, attylastname: "Smith", attyfirstname: "Pat" }], error: null } };
   const c = fakeDb({ data: { id: 5 }, error: null }, rows);
   assert.ok((await createInquiry(c.db, form({ inqattyname: "SMITH, PAT" }))).ok);
   assert.deepEqual(ops(c.calls, "insert")[0][0].inqattyid, 7);
@@ -265,4 +269,17 @@ test("updateInquiry diffs against __orig: a stale tab changing one field doesn't
 test("todayIso is the Eastern date, not the server's", () => {
   assert.equal(todayIso(new Date("2026-09-12T02:30:00Z")), "2026-09-11"); // 10:30pm ET
   assert.equal(todayIso(new Date("2026-09-12T16:00:00Z")), "2026-09-12");
+});
+
+test("ticket 16: updateInquiry with a stale __orig writes the new attorney name + id; a failed attorney lookup still saves the text", async () => {
+  const stale = { ...parseInquiryForm(form({ inqsubject: "S" })).values, id: 4, inqresultingcase: null, inqattyname: "Old", inqattyid: 1 };
+  const live = { ...stale, inqattyname: "Edited elsewhere" }; // the live row differs from what this tab loaded
+  const post = () => form({ inqsubject: "S", inqattyname: "smith, pat", __orig: JSON.stringify(stale) });
+  const ok = fakeDb({ data: null, error: null }, { maybeSingle: { data: live, error: null }, select: { data: [{ attyid: 7, attylastname: "Smith", attyfirstname: "Pat" }], error: null }, update: { data: null, error: null } });
+  assert.deepEqual((await updateInquiry(ok.db, 4, post())).changed.sort(), ["inqattyid", "inqattyname"]);
+  assert.deepEqual(ops(ok.calls, "update")[0][0], { inqattyname: "Smith, Pat", inqattyid: 7 });
+  const down = fakeDb({ data: null, error: null }, { maybeSingle: { data: live, error: null }, select: { data: null, error: { message: "boom" } }, update: { data: null, error: null } });
+  const r = await updateInquiry(down.db, 4, post());
+  assert.ok(r.ok, "lookup failure must not block the save");
+  assert.deepEqual(ops(down.calls, "update")[0][0], { inqattyname: "smith, pat", inqattyid: null });
 });
