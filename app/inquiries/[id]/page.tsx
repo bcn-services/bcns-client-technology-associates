@@ -51,7 +51,7 @@ export default async function InquiryPage({ params, searchParams }: {
         defaultAttorney={row.inqattyid == null ? "" : String(row.inqattyid)} defaultBranch={defaultBranch} action={convertInquiryAction}
       />
 
-      <InquiryForm action={updateInquiryAction} options={options} values={row} />
+      <InquiryForm action={updateInquiryAction} options={options} values={{ ...row, inqattyname: row.inqattyname?.trim() ? row.inqattyname : options.attorneys.find((a) => a.id === row.inqattyid)?.name ?? null }} />
     </main>
   );
 }
