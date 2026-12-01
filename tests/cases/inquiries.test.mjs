@@ -283,3 +283,13 @@ test("ticket 16: updateInquiry with a stale __orig writes the new attorney name 
   assert.ok(r.ok, "lookup failure must not block the save");
   assert.deepEqual(ops(down.calls, "update")[0][0], { inqattyname: "smith, pat", inqattyid: null });
 });
+
+test("attorney display: an id-only row saved untouched with the filled-in name (as __orig) keeps inqattyid and writes nothing", async () => {
+  // Page fills inqattyname from the linked attorney; the form posts it back as the text and as __orig.
+  const filled = { ...parseInquiryForm(form()).values, id: 4, inqresultingcase: null, inqattyid: 7, inqattyname: "Smith, Pat" };
+  const live = { ...filled, inqattyname: null }; // DB row: id only
+  const u = fakeDb({ data: null, error: null }, { maybeSingle: { data: live, error: null } });
+  const r = await updateInquiry(u.db, 4, form({ inqattyname: "Smith, Pat", __orig: JSON.stringify(filled) }));
+  assert.deepEqual(r, { ok: true, changed: [] });
+  assert.equal(ops(u.calls, "update").length, 0);
+});
