@@ -64,14 +64,55 @@ test("parser: subject is free text — a value not in any list is kept", () => {
 
 test("parser: date required, time normalized, value lists canonicalized case-insensitively, no inqresultingcase", () => {
   assert.equal(parseInquiryForm(form({ inqdate: "" })).ok, false);
-  const r = parseInquiryForm(form({ inqtime: "09:05", inqcallertitle: "paralegal", inqclient: "third party", inqattyid: "7", inqresultingcase: "42" }));
+  const r = parseInquiryForm(form({ inqtime: "09:05", inqcallertitle: "paralegal", inqclient: "third party", inqresultingcase: "42" }));
   assert.ok(r.ok);
   assert.equal(r.values.inqtime, "09:05:00");
   assert.equal(r.values.inqcallertitle, "Paralegal");
   assert.equal(r.values.inqclient, "Third Party");
-  assert.equal(r.values.inqattyid, 7);
+  assert.equal(r.values.inqattyid, null);
   assert.ok(!("inqresultingcase" in r.values), "resulting case must never be written");
-  assert.equal(parseInquiryForm(form({ inqattyid: "x" })).ok, false);
+});
+
+const ATTYS = [{ id: 7, name: "Smith, Pat" }, { id: 9, name: "Jones, Lee" }];
+
+test("ticket 16: caller title, how heard, client role and attorney are free text — unlisted values are kept as typed", () => {
+  const r = parseInquiryForm(form({ inqcallertitle: " Office manager ", inqhowheardaboutus: "Radio ad", inqclient: "Witness", inqattyname: "Pat Q. Public" }), ATTYS);
+  assert.ok(r.ok);
+  assert.deepEqual([r.values.inqcallertitle, r.values.inqhowheardaboutus, r.values.inqclient, r.values.inqattyname], ["Office manager", "Radio ad", "Witness", "Pat Q. Public"]);
+  assert.equal(r.values.inqattyid, null, "typed text that matches no attorney clears the id");
+});
+
+test("ticket 16: attorney text matching a listed attorney (any case) stores the canonical name and sets inqattyid", () => {
+  const r = parseInquiryForm(form({ inqattyname: "smith, pat" }), ATTYS);
+  assert.equal(r.values.inqattyname, "Smith, Pat");
+  assert.equal(r.values.inqattyid, 7);
+});
+
+test("ticket 16: attorney text unchanged from the loaded row keeps the loaded inqattyid (blank rows keep the legacy id)", () => {
+  const orig = { inqattyname: null, inqattyid: 1 };
+  assert.equal(parseInquiryForm(form(), [], orig).values.inqattyid, 1);
+  assert.equal(parseInquiryForm(form({ inqattyname: "Pat Q" }), [], { inqattyname: "Pat Q", inqattyid: 1 }).values.inqattyid, 1);
+  assert.equal(parseInquiryForm(form({ inqattyname: "Other" }), [], { inqattyname: "Pat Q", inqattyid: 1 }).values.inqattyid, null);
+  assert.equal(parseInquiryForm(form({ inqattyname: "" }), [], { inqattyname: "Pat Q", inqattyid: 1 }).values.inqattyid, null, "clearing the text clears the id");
+  // Legacy rows stored with padding or "" are still "unchanged" when the form posts the same text back.
+  assert.equal(parseInquiryForm(form({ inqattyname: "Pat Q " }), [], { inqattyname: "Pat Q ", inqattyid: 1 }).values.inqattyid, 1);
+  assert.equal(parseInquiryForm(form(), [], { inqattyname: "", inqattyid: 1 }).values.inqattyid, 1);
+  assert.equal(parseInquiryForm(form({ inqattyname: "Smith, Pat" }), [...ATTYS, { id: 8, name: "Smith, Pat" }]).values.inqattyid, null, "ambiguous match sets no id");
+});
+
+test("ticket 16: createInquiry/updateInquiry look attorneys up only for new typed text, and resolve the match", async () => {
+  const rows = { select: { data: [{ attyid: 7, attylastname: "Smith", attyfirstname: "Pat" }], error: null } };
+  const c = fakeDb({ data: { id: 5 }, error: null }, rows);
+  assert.ok((await createInquiry(c.db, form({ inqattyname: "SMITH, PAT" }))).ok);
+  assert.deepEqual(ops(c.calls, "insert")[0][0].inqattyid, 7);
+  assert.deepEqual(ops(c.calls, "insert")[0][0].inqattyname, "Smith, Pat");
+  const blank = fakeDb({ data: { id: 6 }, error: null });
+  await createInquiry(blank.db, form());
+  assert.ok(!ops(blank.calls, "from").some(([t]) => t === "tblattorney"), "blank attorney: no lookup");
+  const row = { ...parseInquiryForm(form({ inqattyname: "Pat Q" })).values, id: 4, inqresultingcase: null, inqattyid: 1 };
+  const u = fakeDb({ data: null, error: null }, { maybeSingle: { data: row, error: null } });
+  assert.deepEqual(await updateInquiry(u.db, 4, form({ inqattyname: "Pat Q" })), { ok: true, changed: [] });
+  assert.ok(!ops(u.calls, "from").some(([t]) => t === "tblattorney"), "unchanged attorney: no lookup");
 });
 
 test("changedColumns: only differing columns", () => {
@@ -228,4 +269,17 @@ test("updateInquiry diffs against __orig: a stale tab changing one field doesn't
 test("todayIso is the Eastern date, not the server's", () => {
   assert.equal(todayIso(new Date("2026-09-12T02:30:00Z")), "2026-09-11"); // 10:30pm ET
   assert.equal(todayIso(new Date("2026-09-12T16:00:00Z")), "2026-09-12");
+});
+
+test("ticket 16: updateInquiry with a stale __orig writes the new attorney name + id; a failed attorney lookup still saves the text", async () => {
+  const stale = { ...parseInquiryForm(form({ inqsubject: "S" })).values, id: 4, inqresultingcase: null, inqattyname: "Old", inqattyid: 1 };
+  const live = { ...stale, inqattyname: "Edited elsewhere" }; // the live row differs from what this tab loaded
+  const post = () => form({ inqsubject: "S", inqattyname: "smith, pat", __orig: JSON.stringify(stale) });
+  const ok = fakeDb({ data: null, error: null }, { maybeSingle: { data: live, error: null }, select: { data: [{ attyid: 7, attylastname: "Smith", attyfirstname: "Pat" }], error: null }, update: { data: null, error: null } });
+  assert.deepEqual((await updateInquiry(ok.db, 4, post())).changed.sort(), ["inqattyid", "inqattyname"]);
+  assert.deepEqual(ops(ok.calls, "update")[0][0], { inqattyname: "Smith, Pat", inqattyid: 7 });
+  const down = fakeDb({ data: null, error: null }, { maybeSingle: { data: live, error: null }, select: { data: null, error: { message: "boom" } }, update: { data: null, error: null } });
+  const r = await updateInquiry(down.db, 4, post());
+  assert.ok(r.ok, "lookup failure must not block the save");
+  assert.deepEqual(ops(down.calls, "update")[0][0], { inqattyname: "smith, pat", inqattyid: null });
 });
