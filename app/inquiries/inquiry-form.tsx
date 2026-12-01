@@ -13,11 +13,12 @@ const input = "rounded border border-slate-300 px-2 py-1";
 const box = "grid gap-1 text-sm";
 
 function Text({ name, label, v, list, type = "text" }: { name: keyof InquiryRow; label: string; v: Values; list?: string; type?: string }) {
+  // A datalist input is free text with suggestions: autoComplete off so the browser's own history doesn't cover them.
   const val = v[name];
   return (
     <label className={box}>
       {label}
-      <input name={name} type={type} list={list} defaultValue={val == null ? "" : String(val)} className={input} />
+      <input name={name} type={type} list={list} autoComplete={list ? "off" : undefined} defaultValue={val == null ? "" : String(val)} className={input} />
     </label>
   );
 }
@@ -61,27 +62,24 @@ function Submit() {
 
 const asOptions = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
 
-export function InquiryForm({ action, values: v, options }: {
-  action: (prev: FormState, fd: FormData) => Promise<FormState>;
-  values: Values;
-  options: InquiryOptions;
-}) {
-  const [state, formAction] = useFormState(action, null);
+/** The inquiry's main fields plus their datalists. Hook-free so a markup test can render it. */
+export function InquiryFields({ v, options }: { v: Values; options: InquiryOptions }) {
   const branches = asOptions(options.branches);
   return (
-    <form action={formAction} className="space-y-6">
-      {v.id != null && <input type="hidden" name="id" value={v.id} />}
-      {v.id != null && <input type="hidden" name="__orig" value={JSON.stringify(v)} />}
+    <>
       <datalist id="inq-subjects">{SUBJECT_SUGGESTIONS.map((s) => <option key={s} value={s} />)}</datalist>
+      <datalist id="inq-caller-titles">{CALLER_TITLES.map((s) => <option key={s} value={s} />)}</datalist>
+      <datalist id="inq-how-heard">{HOW_HEARD.map((s) => <option key={s} value={s} />)}</datalist>
+      <datalist id="inq-client-roles">{CLIENT_ROLES.map((s) => <option key={s} value={s} />)}</datalist>
+      <datalist id="inq-attorneys">{options.attorneys.map((a) => <option key={a.id} value={a.name} />)}</datalist>
 
       <fieldset className="grid gap-3 sm:grid-cols-3">
         <Text name="inqdate" label="Date" type="date" v={v} />
         <Text name="inqtime" label="Time" type="time" v={{ ...v, inqtime: v.inqtime?.slice(0, 5) ?? null }} />
         <Text name="inqreceptionist" label="Receptionist" v={v} />
         <Text name="inqcallername" label="Caller name" v={v} />
-        <Pick name="inqcallertitle" label="Caller title" v={v} options={asOptions(CALLER_TITLES)} />
-        <Text name="inqattyname" label="Attorney name (if not caller)" v={v} />
-        <Pick name="inqattyid" label="Attorney" v={v} options={options.attorneys.map((a) => ({ value: String(a.id), label: a.name }))} />
+        <Text name="inqcallertitle" label="Caller title" list="inq-caller-titles" v={v} />
+        <Text name="inqattyname" label="Attorney" list="inq-attorneys" v={v} />
         <Text name="inqfirm" label="Firm" v={v} />
         <Text name="inqfirmlocation" label="Firm location" v={v} />
         <Text name="inqlocation" label="Caller location" v={v} />
@@ -94,11 +92,27 @@ export function InquiryForm({ action, values: v, options }: {
         <Text name="inqsubject" label="Subject" list="inq-subjects" v={v} />
         <Pick name="tabranch" label="Branch" v={v} options={branches} />
         <Text name="inqrefferredby" label="Referred by" v={v} />
-        <Pick name="inqhowheardaboutus" label="How heard" v={v} options={asOptions(HOW_HEARD)} />
+        <Text name="inqhowheardaboutus" label="How heard" list="inq-how-heard" v={v} />
         <Text name="inqpreviouscase" label="Previous case" v={v} />
-        <Pick name="inqclient" label="Client role" v={v} options={asOptions(CLIENT_ROLES)} />
+        <Text name="inqclient" label="Client role" list="inq-client-roles" v={v} />
         <Pick name="inqengineer" label="Engineer" v={v} options={asOptions(ENGINEERS)} />
       </fieldset>
+    </>
+  );
+}
+
+export function InquiryForm({ action, values: v, options }: {
+  action: (prev: FormState, fd: FormData) => Promise<FormState>;
+  values: Values;
+  options: InquiryOptions;
+}) {
+  const [state, formAction] = useFormState(action, null);
+  const branches = asOptions(options.branches);
+  return (
+    <form action={formAction} className="space-y-6">
+      {v.id != null && <input type="hidden" name="id" value={v.id} />}
+      {v.id != null && <input type="hidden" name="__orig" value={JSON.stringify(v)} />}
+      <InquiryFields v={v} options={options} />
 
       <label className={box}>
         Description
