@@ -61,7 +61,10 @@ const needsAttorneys = (fd: FormData, orig: InquiryRow | null) => trimmed(fd.get
 /** The attorney list for matching typed text. A failed lookup must not block the save: the text is kept, `inqattyid` is cleared. */
 async function lookupAttorneys(db: Db): Promise<Attorneys> {
   const { data, error } = await db.from("tblattorney").select("attyid, attyfirstname, attylastname");
-  if (error) return [];
+  if (error) {
+    console.error(`inquiry attorney lookup failed: ${error.message}`);
+    return [];
+  }
   return (data ?? []).map((r) => ({ id: r.attyid, name: `${r.attylastname}, ${r.attyfirstname}` }));
 }
 
