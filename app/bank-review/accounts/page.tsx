@@ -48,7 +48,7 @@ export default async function ClearingPage({ searchParams }: { searchParams: Par
       )}
       {failed.map((f) => (
         <p key={f} role="alert" data-testid={`clear-failed-${f}`} className="text-sm text-red-700">
-          The selected {f} rows were NOT cleared (database error){failed.length === 1 ? "; the other rows were saved" : ""}. Try again.
+          The selected {f === "funds" ? "income" : f} rows were NOT cleared (database error){failed.length === 1 ? "; the other rows were saved" : ""}. Try again.
         </p>
       ))}
 

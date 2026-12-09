@@ -14,11 +14,11 @@ export default async function FundsListPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Funds received</h1>
-        <Link href="/funds/new" className="rounded border border-slate-300 bg-slate-800 px-3 py-1 text-sm text-white hover:bg-slate-700">Record funds</Link>
+        <h1 className="text-xl font-semibold">Income received</h1>
+        <Link href="/funds/new" className="rounded border border-slate-300 bg-slate-800 px-3 py-1 text-sm text-white hover:bg-slate-700">Record income</Link>
       </div>
       {rows.length === 0 ? (
-        <p className="text-sm text-slate-700">No funds recorded yet.</p>
+        <p className="text-sm text-slate-700">No income recorded yet.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -31,7 +31,7 @@ export default async function FundsListPage() {
               {rows.map((r) => (
                 <tr key={r.fndsid} className="border-b">
                   <td className="py-1 pr-3"><Link href={`/funds/${r.fndsid}`} className="underline">{r.fndsdate}</Link></td>
-                  <td className="py-1 pr-3">{r.fndscaseid ?? ""}</td>
+                  <td className="py-1 pr-3">{r.fndscaseid ?? 0}</td>
                   <td className="py-1 pr-3">{r.fndspayee ?? ""}</td>
                   <td className="py-1 text-right tabular-nums">{fmtMoney(r.fndspmt)}</td>
                 </tr>

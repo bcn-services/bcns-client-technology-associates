@@ -40,8 +40,8 @@ test.describe('Check scanned → funds recorded against the bill → bill marked
     // The bills panel's "Record payment" link: case filled, this bill preselected on the saved funds page.
     await page.goto(`/funds/new?case=${CASE_ID}&bill=${billId}`);
     await page.getByLabel(/amount/i).fill('450.00');
-    await page.getByRole('button', { name: /record funds/i }).click();
-    await expect(page.getByText(/funds recorded/i)).toBeVisible();
+    await page.getByRole('button', { name: /record income/i }).click();
+    await expect(page.getByText(/income recorded/i)).toBeVisible();
 
     await page.getByRole('button', { name: /mark bill paid/i }).click();
     await expect(page.getByTestId('pay-saved')).toBeVisible();

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 type Params = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-/** One funds record: "Funds recorded" after a save, every field in an edit form. Later sections go below the form. */
+/** One funds record: "Income recorded" after a save, every field in an edit form. Later sections go below the form. */
 export default async function FundsPage({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
   const session = await requireSession();
   const error = first(searchParams.error);
@@ -23,8 +23,8 @@ export default async function FundsPage({ params, searchParams }: { params: { id
   const row = id ? await loadFunds(db, id) : null;
   const head = (
     <>
-      <p className="text-sm"><Link href="/funds" className="text-slate-700 underline">← Funds</Link></p>
-      <h1 className="text-xl font-semibold">Funds #{params.id}</h1>
+      <p className="text-sm"><Link href="/funds" className="text-slate-700 underline">← Income</Link></p>
+      <h1 className="text-xl font-semibold">Income #{params.id}</h1>
     </>
   );
   if (!row) {
@@ -56,9 +56,9 @@ export default async function FundsPage({ params, searchParams }: { params: { id
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
       {head}
-      {first(searchParams.saved) === "1" && !error && <p role="status" className="text-sm text-green-800">Funds recorded</p>}
+      {first(searchParams.saved) === "1" && !error && <p role="status" className="text-sm text-green-800">Income recorded</p>}
       <p className="text-sm">
-        Case <Link href={`/cases/${row.fndscaseid}`} className="text-slate-700 underline">{row.fndscaseid}</Link>
+        Case {row.fndscaseid == null ? "0" : <Link href={`/cases/${row.fndscaseid}`} className="text-slate-700 underline">{row.fndscaseid}</Link>}
       </p>
       {/* Key on a host element: a key on a server component (FundsForm) is dropped from the RSC payload. */}
       {row.fndsid < 0 ? (
@@ -68,7 +68,7 @@ export default async function FundsPage({ params, searchParams }: { params: { id
         </p>
       ) : (
         /* Key on a host element: a key on a server component (FundsForm) is dropped from the RSC payload. */
-        <section aria-label="Edit funds" key={crypto.randomUUID()}>
+        <section aria-label="Edit income"key={crypto.randomUUID()}>
           <FundsForm values={values} error={error || undefined} action={updateFundsAction.bind(null, row.fndsid)} submitLabel="Save" />
         </section>
       )}

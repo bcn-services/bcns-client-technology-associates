@@ -3,7 +3,9 @@ import { test } from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { parseMoney } from "../../lib/funds/money.ts";
-import { runCreateFunds, runUpdateFunds, caseFundsDefaults, runCaseFundsDefaults, FUNDS_TYPES, FUNDS_FIELDS, DEFAULT_FUNDS_TYPE } from "../../lib/funds/save.ts";
+import { runCreateFunds, runUpdateFunds, caseFundsDefaults, runCaseFundsDefaults, rowValues, FUNDS_TYPES, FUNDS_FIELDS, DEFAULT_FUNDS_TYPE } from "../../lib/funds/save.ts";
+import { runReverseFunds } from "../../lib/funds/reverse.ts";
+import { fakeDb as statefulDb } from "./fakedb.mjs";
 import { renderToStaticMarkup } from "react-dom/server";
 import React, { createElement } from "react";
 globalThis.React = React; // tsx compiles app JSX with the classic runtime
@@ -190,4 +192,34 @@ test("ticket 15: field is labelled Attorney (name stays source); fresh /funds/ne
   // The page applies it only in the fresh-form branch (the error branch echoes the query string untouched).
   const page = fs.readFileSync(new URL("../../app/funds/new/page.tsx", import.meta.url), "utf8");
   assert.match(page, /error\s*\?\s*\(Object\.fromEntries\(FUNDS_FIELDS\.map\(\(k\) => \[k, first\(searchParams\[k\]\)\]\)\) as FundsValues\)\s*:[^\n]*type: DEFAULT_FUNDS_TYPE/);
+});
+
+test("ticket 19: case 0 saves as non-case income (null), edits back as 0, and can be reversed", async () => {
+  const db = statefulDb({ tblfundsrcvd: [], tblcase: [] });
+  const d = deps(db);
+  await runCreateFunds(form({ case: "0" }), d);
+  const [row] = db.tables.tblfundsrcvd;
+  assert.equal(row.fndscaseid, null);
+  assert.equal(d.redirected, `/funds/${row.fndsid}?saved=1`);
+  assert.equal(rowValues(row).case, "0");
+
+  const edit = deps(db);
+  await runUpdateFunds(row.fndsid, form({ case: "0", payee: "Card rewards" }), edit);
+  assert.equal(edit.redirected, `/funds/${row.fndsid}?saved=1`);
+  assert.equal(db.tables.tblfundsrcvd[0].fndscaseid, null);
+
+  const blank = deps(db);
+  await runCreateFunds(form({ case: "" }), blank);
+  assert.match(blank.redirected, /error=case/);
+
+  const bad = deps(db, "admin");
+  await runReverseFunds(row.fndsid, form({ bill: "5" }), { ...bad, now: () => new Date("2026-09-14T15:00:00Z") });
+  assert.equal(db.tables.tblfundsrcvd.length, 1, "a bill pick on non-case income writes nothing");
+
+  const rev = { ...deps(db, "admin"), now: () => new Date("2026-09-14T15:00:00Z") };
+  let to = "";
+  rev.redirect = (u) => { to = u; };
+  await runReverseFunds(row.fndsid, new FormData(), rev);
+  assert.equal(to, `/funds/${row.fndsid}?reversed=${-row.fndsid}`);
+  assert.equal(db.tables.tblfundsrcvd.find((r) => r.fndsid === -row.fndsid).fndscaseid, null);
 });

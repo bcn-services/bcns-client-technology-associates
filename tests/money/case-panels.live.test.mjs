@@ -65,8 +65,8 @@ const region = async (name) => {
   return r;
 };
 
-test("/cases/990901 'Funds received' lists its rows incl. the reversal, nets to 0.30, decoy case absent", { skip }, async () => {
-  const r = await region("Funds received");
+test("/cases/990901 'Income received' lists its rows incl. the reversal, nets to 0.30, decoy case absent", { skip }, async () => {
+  const r = await region("Income received");
   const t = await r.innerText();
   for (const k of ["f1", "f2", "f3"]) assert.ok(t.includes(`QA ${k} ${RUN}`), `${k} listed: ${t}`);
   assert.equal(t.split(`QA f3 ${RUN}`).length - 1, 2, "original and reversal both listed");
@@ -86,8 +86,8 @@ test("/cases/990901 'Expenses' lists its rows, totals 0.30, decoy case absent", 
   assert.ok(!(await r.getByRole("row").filter({ hasText: `QA e2 ${RUN}` }).innerText()).includes("Cleared"));
 });
 
-test("'Add funds' opens /funds/new with case 990901 prefilled", { skip }, async () => {
-  await (await region("Funds received")).getByRole("link", { name: "Add funds" }).click();
+test("'Add income' opens /funds/new with case 990901 prefilled", { skip }, async () => {
+  await (await region("Income received")).getByRole("link", { name: "Add income" }).click();
   await page.waitForURL(/\/funds\/new\?case=990901$/);
   assert.equal(await page.getByLabel("Case").inputValue(), String(CASE));
 });

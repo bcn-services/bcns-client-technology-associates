@@ -54,7 +54,7 @@ test("funds total is exact cents and the reversal pair nets to zero: 0.10 + 0.20
 test("funds panel Add link prefills the case; empty case shows a note and still the link", async () => {
   assert.ok((await fundsHtml()).includes(`href="/funds/new?case=${CASE}"`));
   const h = await fundsHtml({ tblfundsrcvd: [fnd(4, DECOY, "1.00")] });
-  assert.match(text(h), /No funds on this case/);
+  assert.match(text(h), /No income on this case/);
   assert.ok(h.includes(`href="/funds/new?case=${CASE}"`));
 });
 
@@ -77,7 +77,7 @@ test("expenses panel Add link prefills the case", async () => {
 });
 
 test("case-page selector traps: one heading each, no buttons, no inputs, no 'billed'", async () => {
-  for (const [h, name] of [[await fundsHtml(), "Funds received"], [await expHtml(), "Expenses"]]) {
+  for (const [h, name] of [[await fundsHtml(), "Income received"], [await expHtml(), "Expenses"]]) {
     assert.deepEqual([...h.matchAll(/<h\d[^>]*>([^<]*)</g)].map((m) => m[1]), [name]);
     assert.ok(!/<button|<input|<select/.test(h) && !/billed/i.test(text(h)));
   }

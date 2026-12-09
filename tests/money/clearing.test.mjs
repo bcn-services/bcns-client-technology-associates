@@ -38,7 +38,7 @@ const snapshot = (db) => JSON.parse(JSON.stringify(db.tables));
 
 test("list: only uncleared rows on the account (null and false count as uncleared), both kinds", async () => {
   const rows = await listUncleared(fakeDb(world()), "X");
-  assert.deepEqual(rows.map((r) => `${r.kind}:${r.id}`).sort(), ["Expense:1", "Expense:2", "Expense:3", "Funds:-12", "Funds:11", "Funds:13"].sort());
+  assert.deepEqual(rows.map((r) => `${r.kind}:${r.id}`).sort(), ["Expense:1", "Expense:2", "Expense:3", "Income:-12", "Income:11", "Income:13"].sort());
 });
 
 test("clear: two selected rows get cleared true + 2026-02-01 + note; decoys (unselected, other account, already cleared) untouched", async () => {
@@ -52,7 +52,7 @@ test("clear: two selected rows get cleared true + 2026-02-01 + note; decoys (uns
   for (const id of [11, 13, -14, 15]) assert.deepEqual(f(db, id), before.tblfundsrcvd.find((r) => r.fndsid === id), `fnd ${id} untouched`);
   assert.deepEqual(q(d.urls[0]), { account: "X", cleared: "2", skipped: "4" });
   const left = (await listUncleared(db, "X")).map((r) => `${r.kind}:${r.id}`);
-  assert.ok(!left.includes("Expense:1") && !left.includes("Funds:-12"), left.join());
+  assert.ok(!left.includes("Expense:1") && !left.includes("Income:-12"), left.join());
 });
 
 test("clear: empty note keeps existing clearing notes", async () => {

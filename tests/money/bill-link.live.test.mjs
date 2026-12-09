@@ -159,12 +159,12 @@ test("reversing a linked check preselects its bill; reversal row carries fndsbil
   assert.ok(items.some((i) => /\$-225\.00/.test(i[1])));
 });
 
-test("editing a linked row through the Edit funds form keeps fndsbillid", { skip }, async () => {
+test("editing a linked row through the Edit income form keeps fndsbillid", { skip }, async () => {
   const n = await addBill({ billdate: "2026-01-04" });
   const fid = await addFunds();
   await runPayBill(fid, payForm(n, "1st", "partial"), payDeps([]));
   await admin.goto(`/funds/${fid}`);
-  const form = admin.getByRole("region", { name: "Edit funds" });
+  const form = admin.getByRole("region", { name: "Edit income" });
   await form.getByLabel("Amount").fill("451.00");
   await form.getByRole("button", { name: "Save" }).click();
   await admin.waitForURL(/\?saved=1/);

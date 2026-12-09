@@ -28,7 +28,7 @@ const MESSAGES: Record<string, string> = {
   stale: "This bill changed meanwhile — reload and try again",
   bill: "Pick an open bill on this case.",
   linked: "This check is already applied to a bill.",
-  notfound: "That funds record no longer exists.",
+  notfound: "That income record no longer exists.",
   forbidden: "Only an admin can mark bills paid.",
 };
 export const payErrorMessage = (code: string): string => MESSAGES[code] ?? "Update failed; the bill was not changed.";
@@ -49,7 +49,8 @@ export async function payBill(db: Db, fndsid: number, billid: number, expected: 
   if (!Number.isSafeInteger(billid) || billid <= 0 || !isOpen(expected)) throw new PayError("bill");
   const f = await db.from("tblfundsrcvd").select("fndscaseid, fndsdate, fndsbillid").eq("fndsid", fndsid).maybeSingle();
   if (f.error) throw new Error(`tblfundsrcvd read: ${f.error.message}`);
-  if (!f.data || f.data.fndscaseid == null) throw new PayError("notfound");
+  if (!f.data) throw new PayError("notfound");
+  if (f.data.fndscaseid == null) throw new PayError("bill"); // non-case income has no bills
   if (f.data.fndsbillid != null) throw new PayError("linked");
   const caseId: number = f.data.fndscaseid;
   const b = await db.from("tblbills").select("billcaseid").eq("billid", billid).maybeSingle();

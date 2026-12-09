@@ -52,9 +52,9 @@ const MESSAGES: Record<string, string> = {
   amount: "Amount must be like 450.00 — at most 2 decimals, not zero.",
   date: "Date must be a valid date.",
   datecleared: "Date cleared must be a valid date (or blank).",
-  notfound: "That funds record no longer exists.",
+  notfound: "That income record no longer exists.",
   linkedcase: "This check is applied to a bill; its case can't be changed.",
-  forbidden: "You can't record funds.",
+  forbidden: "You can't record income.",
 };
 export const fundsErrorMessage = (code: string): string => MESSAGES[code] ?? "Save failed; nothing was recorded.";
 
@@ -86,7 +86,7 @@ const text = (v: string) => (v.trim() ? v.trim() : null);
 /** Shape checks only (no DB). Order: case, amount, date — the first bad field is the one reported. */
 export function parseFunds(get: (k: string) => string) {
   const rawCase = get("case").trim();
-  if (!/^\d{1,9}$/.test(rawCase) || Number(rawCase) <= 0) throw new FundsError("case");
+  if (!/^\d{1,9}$/.test(rawCase)) throw new FundsError("case");
   const fndspmt = parseMoney(get("amount"));
   if (fndspmt == null) throw new FundsError("amount");
   const fndsdate = get("date").trim();
@@ -94,7 +94,7 @@ export function parseFunds(get: (k: string) => string) {
   const dc = get("datecleared").trim();
   if (dc && !isDate(dc)) throw new FundsError("datecleared");
   return {
-    fndscaseid: Number(rawCase),
+    fndscaseid: Number(rawCase) || null, // case 0 = non-case income, stored as NULL (ticket 19)
     fndspmt, // decimal string, e.g. "450.00"
     fndsdate,
     fndspayee: text(get("payee")),
@@ -117,7 +117,8 @@ export function parseFunds(get: (k: string) => string) {
  */
 export const clearedDateOnToggle = (checked: boolean, now: Date): string => (checked ? firmToday(now) : "");
 
-async function requireCase(db: Db, caseid: number): Promise<void> {
+async function requireCase(db: Db, caseid: number | null): Promise<void> {
+  if (caseid == null) return; // non-case income
   const found = await db.from("tblcase").select("caseid").eq("caseid", caseid).maybeSingle();
   if (found.error) throw new Error(`tblcase read: ${found.error.message}`);
   if (!found.data) throw new FundsError("case");
@@ -168,7 +169,7 @@ export function rowValues(r: FundsRow): FundsValues {
   const s = (v: string | null) => v ?? "";
   const pmt = String(r.fndspmt);
   return {
-    case: r.fndscaseid == null ? "" : String(r.fndscaseid),
+    case: String(r.fndscaseid ?? 0),
     amount: parseMoney(pmt) ?? pmt,
     date: r.fndsdate, payee: s(r.fndspayee), source: s(r.fndssource), type: s(r.fndstype),
     branch: r.fndsbranch, bankaccount: s(r.fndsbankaccount), description: s(r.fndsdesc),

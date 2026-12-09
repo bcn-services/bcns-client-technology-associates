@@ -68,7 +68,7 @@ test("case page shows the four document links, same for staff and admin, in CASE
   const want = CASE_DOCS.map((d) => [d.label, `/cases/${CASE}/documents/${d.slug}`]);
   for (const who of [staff, admin]) {
     await who.goto(`/cases/${CASE}`);
-    await who.getByRole("link", { name: "Rolodex card" }).waitFor({ timeout: 30_000 });
+    await who.getByRole("link", { name: "Case search" }).waitFor({ timeout: 30_000 });
     const got = await who.locator("a[href*='/documents/']").evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute("href")]));
     assert.deepEqual(got, want);
   }

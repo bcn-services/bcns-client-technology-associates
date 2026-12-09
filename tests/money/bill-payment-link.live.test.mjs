@@ -76,7 +76,7 @@ async function recordPayment(page, billdate, payee) {
   assert.equal(await page.getByLabel("Case", { exact: true }).inputValue(), String(CASE));
   await page.getByLabel("Amount").fill("12.34");
   await page.getByLabel("Payee").fill(payee);
-  await page.getByRole("button", { name: "Record funds" }).click();
+  await page.getByRole("button", { name: "Record income" }).click();
   await page.waitForURL((u) => /^\/funds\/\d+$/.test(u.pathname));
   const url = new URL(page.url());
   return { id: Number(url.pathname.split("/").pop()), url };
@@ -115,7 +115,7 @@ test("admin: Record payment on the NEWER open bill → save funds → /funds/<id
 test("staff: sees Record payment; after saving lands on /funds/<id> with no pay section", { skip }, async () => {
   const { id } = await recordPayment(staff, "2026-08-10", "QA bill-link staff");
   assert.ok(id > 0);
-  await staff.getByRole("heading", { name: /^Funds #/ }).waitFor();
+  await staff.getByRole("heading", { name: /^Income #/ }).waitFor();
   assert.equal(await staff.getByRole("region", { name: "Bill payment" }).count(), 0);
   assert.equal(await staff.getByLabel("Bill", { exact: true }).count(), 0);
   assert.equal((await db.from("tblbills").select("billnotice").eq("billid", newer).single()).data.billnotice, "2nd", "bill untouched");

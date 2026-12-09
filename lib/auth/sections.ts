@@ -8,7 +8,7 @@ export const SECTIONS = [
   { href: "/time", label: "Time" },
   { href: "/bills", label: "Bills" },
   { href: "/expenses", label: "Expenses" },
-  { href: "/funds", label: "Funds" },
+  { href: "/funds", label: "Income" },
   { href: "/bank-review", label: "Bank review" },
   { href: "/documents", label: "Documents" },
   { href: "/reports", label: "Reports" },

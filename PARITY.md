@@ -40,9 +40,9 @@ This file is the input for the `parity` lane (MAP.md) and its LANE.md.
 | frmCaseUpdate: cmdShowAct / cmdShowBill / cmdShowSA | Old toggle buttons | LIKELY-DEAD | Broken in legacy (they point at controls that no longer exist) |
 | frmCaseUpdate: 4 Word documents | Prefilled case documents | MISSING → case-docs | See §8 |
 | frmCaseAdd (+ qryAddCase) | Add a new case with the next case number | PARTIAL | `app/cases/new`, `lib/cases/create.ts`. `nextCaseId` is max+1 over **all** cases; legacy takes max CaseID **below 10000**. The index-card print on save is missing (next row) |
-| frmCardDialog, rptIndexCards, rptIndexCardsAfter | Print the new case's index card, 1–4 copies | MISSING | No index-card page. `/cases/[id]/rolodex` prints the attorney rolodex card, not the case index card |
-| rptRolodexCard / qryRolodexCard | Print an attorney rolodex card | BUILT | `app/cases/[id]/rolodex`, `rolodexLines` in `lib/cases/record.ts` |
-| rptAddressLabel / qryAddressLabel | Print the mailing label for the case attorney | BUILT | `app/cases/[id]/label`, `labelLines` in `lib/cases/search.ts` |
+| frmCardDialog, rptIndexCards, rptIndexCardsAfter | Print the new case's index card, 1–4 copies | MISSING | No index-card page |
+| rptRolodexCard / qryRolodexCard | Print an attorney rolodex card | REMOVED | Removed at the client's request (ticket 17) |
+| rptAddressLabel / qryAddressLabel | Print the mailing label for the case attorney | REMOVED | Print page removed at the client's request (ticket 17); `labelLines` still formats addresses on invoices and case documents |
 | CaseSearch, CaseSearchResults, CaseSearchQueryView, main-menu case box | Quick search: case #, title, notes, caption, attorney, firm, client, other experts | BUILT | `lib/cases/search.ts` `quickSpec`, `app/cases/search` |
 | frmSearchInput, frmSearchResults, qrySearch | Field-by-field case search with AND/OR | BUILT | `lib/cases/search.ts` `advancedSpec`: same fields, strict `startdate >`, AND/OR |
 | frmSearchList, frmSearchListResults, qryCaseList, qryCaseListTitleOnly | Browse the case list, newest first; show all cases | BUILT | `lib/cases/search.ts` `listCases` (newest, roster, titles) |
@@ -150,7 +150,7 @@ ClearedExpensesAndIncome totals (built, `lib/reports/checkbook.ts`; each sums ro
 | frmScannedCase (+ qryScannedDocsCase) | A case's scanned documents: add, list, open | PARTIAL | `app/documents`, `lib/documents/store.ts`, CaseDocumentsPanel. Upload, list and download work. `type` now holds the MIME type, so the legacy document category (Fee_Schedule, Service…, Received_Check…) is neither kept nor settable. That is also why the fee-schedule badge can't be live. Legacy scans (bare NAS file names) show their file name with a copy button and an office-NAS note; importing the PDFs is pending a copy of the folder from TA |
 | frmScannedCase: "grab newest scan" | Copies the newest file from `\\Tech02\NETWORK_SCANS` | LIKELY-DEAD | Network share; replaced by upload |
 | frmScannedCase: Mail_Report | On a Service or Received_Check document, emails "Service authorization received / Income received for Case #…" to jhartzsch and kseluga, with the point men and the first 2 status lines | MISSING | No notification. Needs the document category first |
-| frmScannedCase: email rptAddressLabel | Emails the address label | MISSING | The label page exists (`/cases/[id]/label`); email does not |
+| frmScannedCase: email rptAddressLabel | Emails the address label | MISSING | Label printing removed (ticket 17); email never existed |
 | frmScannedBillCheck (tbl_ScannedBillAndCheck) | Scanned vendor bills and checks, by check number | MISSING | The table is migrated but has no UI |
 
 ## 7. Reports and analysis

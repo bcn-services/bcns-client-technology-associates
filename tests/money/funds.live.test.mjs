@@ -29,7 +29,7 @@ async function submit({ caseId = String(CASE), amount }) {
   await page.getByLabel(/^Case/).fill(caseId);
   await page.getByLabel(/^Amount/).fill(amount);
   await page.getByLabel(/^Payee/).fill("QA Live Payee");
-  await page.getByRole("button", { name: "Record funds" }).click();
+  await page.getByRole("button", { name: "Record income" }).click();
 }
 
 before(async () => {
@@ -74,10 +74,10 @@ test(`nonexistent case ${NOCASE} → case field error on screen, zero rows`, { s
   assert.equal((await rowsFor(CASE)).length, 0);
 });
 
-test(`case ${CASE}, 450.00 → one row (fndspmt 450.00, Stratford) and "Funds recorded"`, { skip }, async () => {
+test(`case ${CASE}, 450.00 → one row (fndspmt 450.00, Stratford) and "Income recorded"`, { skip }, async () => {
   await submit({ amount: "450.00" });
   await page.waitForURL(/\/funds\/\d+\?saved=1/);
-  await page.getByText("Funds recorded").waitFor();
+  await page.getByText("Income recorded").waitFor();
   const rows = await rowsFor(CASE);
   assert.equal(rows.length, 1);
   assert.equal(Number(rows[0].fndspmt).toFixed(2), "450.00");
@@ -112,7 +112,7 @@ test("edit on /funds/[id]?saved=1 (same-URL redirect): form re-renders server-no
   const payee = await page.getByLabel(/^Payee/).inputValue();
   assert.equal(amt, "12.50", `form re-rendered server amount (url ${page.url()})`);
   assert.equal(payee, "QA Edited Payee", "form re-rendered server payee");
-  assert.equal(await page.getByRole("status").filter({ hasText: "Funds recorded" }).count(), 1);
+  assert.equal(await page.getByRole("status").filter({ hasText: "Income recorded" }).count(), 1);
 });
 
 test("amount error then fix + resubmit on the same /funds/new → form carries resubmitted values, save lands", { skip }, async () => {
@@ -123,9 +123,9 @@ test("amount error then fix + resubmit on the same /funds/new → form carries r
   assert.equal(await page.getByLabel(/^Case/).inputValue(), String(CASE), "case survives the error redirect");
   await page.getByLabel(/^Amount/).fill("77.10");
   await page.getByLabel(/^Payee/).fill("QA Resubmit Payee");
-  await page.getByRole("button", { name: "Record funds" }).click();
+  await page.getByRole("button", { name: "Record income" }).click();
   await page.waitForURL(/\/funds\/\d+\?saved=1/);
-  await page.getByText("Funds recorded").waitFor();
+  await page.getByText("Income recorded").waitFor();
   const rows = await rowsFor(CASE);
   assert.equal(rows.length, before + 1, "exactly one new row");
   const row = rows.find((r) => r.fndspayee === "QA Resubmit Payee");
