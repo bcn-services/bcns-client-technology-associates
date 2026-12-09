@@ -68,7 +68,7 @@ export default async function FundsPage({ params, searchParams }: { params: { id
         </p>
       ) : (
         /* Key on a host element: a key on a server component (FundsForm) is dropped from the RSC payload. */
-        <section aria-label="Edit income"key={crypto.randomUUID()}>
+        <section aria-label="Edit income" key={crypto.randomUUID()}>
           <FundsForm values={values} error={error || undefined} action={updateFundsAction.bind(null, row.fndsid)} submitLabel="Save" />
         </section>
       )}
