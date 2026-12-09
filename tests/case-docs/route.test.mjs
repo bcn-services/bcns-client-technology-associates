@@ -110,10 +110,10 @@ test("source: GET's first statement is `await requireSession()`", () => {
   assert.match(ROUTE_SRC, /export async function GET\([^)]*\)[^{]*\{\s*await requireSession\(\);/);
 });
 
-test("source: case page renders the four links from CASE_DOCS as plain <a> (no prefetch), beside Rolodex card", () => {
+test("source: case page renders the four links from CASE_DOCS as plain <a> (no prefetch), after Next case", () => {
   assert.match(PAGE_SRC, /import \{ CASE_DOCS \} from "@\/lib\/case-docs\/docs";/);
   assert.doesNotMatch(PAGE_SRC, /case-docs\/(fill|templates)/, "page must not pull jszip or the template bytes");
-  const i = PAGE_SRC.indexOf("Rolodex card</Link>");
+  const i = PAGE_SRC.indexOf("Next case</Link>");
   const line = PAGE_SRC.slice(i).split("\n")[1];
   assert.match(line, /CASE_DOCS\.map\(\(d\) => <a key=\{d\.slug\} href=\{`\/cases\/\$\{id\}\/documents\/\$\{d\.slug\}`\} className="underline">\{d\.label\}<\/a>\)/);
   assert.equal(CASE_DOCS.length, 4);

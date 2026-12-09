@@ -23,7 +23,6 @@ export function ResultsTable({ result, titlesOnly = false, empty }: { result: Se
                 <th className="py-2 pr-3">Client</th>
               </>
             )}
-            <th className="py-2">Label</th>
           </tr>
         </thead>
         <tbody>
@@ -42,9 +41,6 @@ export function ResultsTable({ result, titlesOnly = false, empty }: { result: Se
                   <td className="py-2 pr-3">{r.clientname}</td>
                 </>
               )}
-              <td className="py-2">
-                <Link href={`/cases/${r.caseid}/label`} className="text-blue-700 hover:underline">Label</Link>
-              </td>
             </tr>
           ))}
         </tbody>

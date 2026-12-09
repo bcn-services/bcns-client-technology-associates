@@ -25,7 +25,7 @@ export class ReverseError extends Error {
 
 const MESSAGES: Record<string, string> = {
   forbidden: "Only an admin can reverse a bounced check.",
-  notfound: "That funds record no longer exists.",
+  notfound: "That income record no longer exists.",
   reversal: "A reversal can't itself be reversed.",
   reversed: "This check has already been reversed.",
   bill: "Pick a paid bill on this case, or no bill.",
@@ -73,20 +73,21 @@ export async function findReversal(db: Db, fndsid: number): Promise<{ fndsid: nu
   return data ?? null;
 }
 
-/** Insert the reversal, then (billid > 0) reopen that Paid bill on the same case. Returns the case id. */
-export async function reverseFunds(db: Db, fndsid: number, billid: number, today: string): Promise<number> {
+/** Insert the reversal, then (billid > 0) reopen that Paid bill on the same case. Returns the case id (null = non-case income). */
+export async function reverseFunds(db: Db, fndsid: number, billid: number, today: string): Promise<number | null> {
   if (!Number.isSafeInteger(fndsid) || fndsid === 0) throw new ReverseError("notfound");
   if (fndsid < 0) throw new ReverseError("reversal");
   const o = await db.from("tblfundsrcvd").select(ORIG_COLS).eq("fndsid", fndsid).maybeSingle();
   if (o.error) throw new Error(`tblfundsrcvd read: ${o.error.message}`);
   const orig = o.data as Orig | null;
-  if (!orig || orig.fndscaseid == null) throw new ReverseError("notfound");
+  if (!orig) throw new ReverseError("notfound");
   if (isReversal(orig)) throw new ReverseError("reversal");
   const amount = negateMoney(orig.fndspmt)!;
 
   // Bill pre-check only narrows the residual (bad pick refused before anything is written); the bill write re-guards.
   let bill: { billfinalnoticedate: string | null; billsecondnoticedate: string | null } | null = null;
   if (billid) {
+    if (orig.fndscaseid == null) throw new ReverseError("bill"); // non-case income has no bills
     const b = await db.from("tblbills").select("billid, billfinalnoticedate, billsecondnoticedate")
       .eq("billid", billid).eq("billcaseid", orig.fndscaseid).eq("billnotice", "Paid").maybeSingle();
     if (b.error) throw new Error(`tblbills read: ${b.error.message}`);

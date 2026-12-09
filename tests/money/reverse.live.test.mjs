@@ -188,7 +188,7 @@ test("staff: no Bounced check control; runReverseFunds with a staff session writ
   const bid = await addBill({ billdate: "2026-08-23" });
   const fid = await addFunds(CASE);
   await staff.goto(`/funds/${fid}`);
-  await staff.getByRole("heading", { name: /^Funds #/ }).waitFor();
+  await staff.getByRole("heading", { name: /^Income #/ }).waitFor();
   assert.equal(await staff.getByRole("region", { name: "Bounced check" }).count(), 0);
   assert.equal(await staff.getByRole("button", { name: REV }).count(), 0);
   const fd = new FormData();

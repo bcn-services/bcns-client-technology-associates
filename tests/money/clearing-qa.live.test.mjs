@@ -51,7 +51,7 @@ const listed = async () => (await page.getByRole("table").innerText()).split("\n
 
 test("banners: clearfailed=funds names funds as NOT cleared; clearerror=date shows error and keeps the form + rows", { skip }, async () => {
   await open({ cleared: "1", skipped: "0", clearfailed: "funds" });
-  assert.match(await page.getByTestId("clear-failed-funds").innerText(), /funds rows were NOT cleared/);
+  assert.match(await page.getByTestId("clear-failed-funds").innerText(), /income rows were NOT cleared/);
   assert.equal(await page.getByTestId("clear-failed-expenses").count(), 0);
   await open({ clearerror: "date" });
   assert.match(await page.getByTestId("clear-error").innerText(), /real cleared date/);
@@ -62,7 +62,7 @@ test("banners: clearfailed=funds names funds as NOT cleared; clearerror=date sho
 test("staff: X rows + forged Y ids, empty note → only X rows cleared (date 2026-02-01, notes kept); Y untouched", { skip }, async () => {
   await open();
   await page.getByLabel(`Select Expense ${ids.e1} QA2 e1 ${RUN}`).check();
-  await page.getByLabel(new RegExp(`^Select Funds ${ids.f1} QA2 f1 ${RUN}`)).check();
+  await page.getByLabel(new RegExp(`^Select Income ${ids.f1} QA2 f1 ${RUN}`)).check();
   await page.getByRole("form", { name: "Mark cleared" }).evaluate((form, [eY, fY]) => {
     for (const [n, v] of [["exp", eY], ["fnd", fY]]) {
       const i = document.createElement("input");

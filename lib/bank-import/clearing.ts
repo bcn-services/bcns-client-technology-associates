@@ -21,7 +21,7 @@ const MESSAGES: Record<string, string> = {
 };
 export const clearingErrorMessage = (code: string): string => MESSAGES[code] ?? "Clearing failed.";
 
-export type UnclearedRow = { kind: "Expense" | "Funds"; id: number; date: string; description: string; amount: number | string };
+export type UnclearedRow = { kind: "Expense" | "Income"; id: number; date: string; description: string; amount: number | string };
 
 /** Distinct account names across both tables. One limit-1 query per account found (accounts are few). */
 export async function listAccounts(db: Db): Promise<string[]> {
@@ -53,7 +53,7 @@ export async function listUncleared(db: Db, account: string): Promise<UnclearedR
   if (f.error) throw new Error(`tblfundsrcvd read: ${f.error.message}`);
   const rows: UnclearedRow[] = [
     ...(e.data ?? []).map((r: any) => ({ kind: "Expense" as const, id: r.expid, date: r.expdate, description: r.expdscr ?? "", amount: r.expamount })),
-    ...(f.data ?? []).map((r: any) => ({ kind: "Funds" as const, id: r.fndsid, date: r.fndsdate, description: [r.fndspayee, r.fndsdesc].filter(Boolean).join(" — "), amount: r.fndspmt })),
+    ...(f.data ?? []).map((r: any) => ({ kind: "Income" as const, id: r.fndsid, date: r.fndsdate, description: [r.fndspayee, r.fndsdesc].filter(Boolean).join(" — "), amount: r.fndspmt })),
   ];
   return rows.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.id - b.id);
 }

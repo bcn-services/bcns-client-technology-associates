@@ -25,11 +25,11 @@ export default async function NewFundsPage({ searchParams }: { searchParams: Par
   const bill = billParam(first(searchParams.bill));
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
-      <p className="text-sm"><Link href="/funds" className="text-slate-700 underline">← Funds</Link></p>
-      <h1 className="text-xl font-semibold">Record funds</h1>
+      <p className="text-sm"><Link href="/funds" className="text-slate-700 underline">← Income</Link></p>
+      <h1 className="text-xl font-semibold">Record income</h1>
       {/* Key on a host element: a key on a server component (FundsForm) is dropped from the RSC payload. */}
       <div key={crypto.randomUUID()}>
-        <FundsForm values={values} error={error || undefined} action={createFundsAction} submitLabel="Record funds" bill={bill} prefill />
+        <FundsForm values={values} error={error || undefined} action={createFundsAction} submitLabel="Record income" bill={bill} prefill />
       </div>
     </main>
   );

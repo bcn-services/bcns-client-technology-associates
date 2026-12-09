@@ -73,7 +73,7 @@ test("?account=X lists only uncleared expenses and funds on X (staff)", { skip }
 test("admin: Mark cleared 2026-02-01 on two rows clears exactly those; they leave the list", { skip }, async () => {
   await open(admin);
   await admin.getByLabel(`Select Expense ${ids.e1} QA e1 ${RUN}`).check();
-  await admin.getByLabel(new RegExp(`^Select Funds ${ids.f1} QA f1 ${RUN}`)).check();
+  await admin.getByLabel(new RegExp(`^Select Income ${ids.f1} QA f1 ${RUN}`)).check();
   await admin.getByLabel("Cleared date").fill("2026-02-01");
   await admin.getByLabel("Clearing note (optional)").fill("feb stmt");
   await admin.getByRole("button", { name: "Mark cleared" }).click();

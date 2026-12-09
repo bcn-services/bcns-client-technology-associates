@@ -3,7 +3,7 @@ import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { listCaseFunds, type CaseFunds } from "@/lib/funds/case";
 
-// Case-page selector traps: exactly one heading matching /funds received/i (journey 01); no buttons, no labelled inputs.
+// Case-page selector traps: exactly one heading matching /income received/i (journey 01); no buttons, no labelled inputs.
 
 /** Loads the case's funds; a failed read renders a note instead of breaking the case page. */
 export async function CaseFundsPanel({ caseId, db }: { caseId: number; db?: Db }) {
@@ -15,11 +15,11 @@ export async function CaseFundsPanel({ caseId, db }: { caseId: number; db?: Db }
 export function CaseFundsView({ caseId, funds }: { caseId: number; funds: CaseFunds | null }) {
   return (
     <section id="funds-panel" data-testid="funds-panel" aria-labelledby="funds-panel-h" className="space-y-2 rounded border border-slate-200 p-3">
-      <h2 id="funds-panel-h" className="font-semibold">Funds received</h2>
+      <h2 id="funds-panel-h" className="font-semibold">Income received</h2>
       {funds == null ? (
-        <p className="text-sm text-red-700">Funds could not be loaded.</p>
+        <p className="text-sm text-red-700">Income could not be loaded.</p>
       ) : funds.rows.length === 0 ? (
-        <p className="text-sm text-slate-500">No funds on this case</p>
+        <p className="text-sm text-slate-500">No income on this case</p>
       ) : (
         <table className="w-full text-sm">
           <thead>
@@ -46,7 +46,7 @@ export function CaseFundsView({ caseId, funds }: { caseId: number; funds: CaseFu
           </tfoot>
         </table>
       )}
-      <Link href={`/funds/new?case=${caseId}`} className="text-sm underline">Add funds</Link>
+      <Link href={`/funds/new?case=${caseId}`} className="text-sm underline">Add income</Link>
     </section>
   );
 }

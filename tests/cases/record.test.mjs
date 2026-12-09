@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   FIELDS, STAMP_COLS, BADGE, parseCaseForm, diffCase, formValue, origValue, saveCase, badges, loadCaseRecord,
-  attorneyName, rolodexName, clientName, firmAddress, rolodexLines, loadCaseOptions, CaseInputError,
+  attorneyName, rolodexName, clientName, firmAddress, loadCaseOptions, CaseInputError,
 } from "../../lib/cases/record.ts";
 
 /** In-memory fake of the query-builder slice record.ts uses; records every update. */
@@ -151,11 +151,9 @@ test("formatting: names and addresses; missing rows are blank", () => {
   assert.equal(rolodexName(ATTY), "Example, Pat Q, Jr.");
   assert.equal(clientName({ clientfirstname: "Sam", clientlastname: "Sample" }), "Sam Sample");
   assert.deepEqual(firmAddress(FIRM), ["1 Main St", "Hartford, CT 06101"]);
-  assert.deepEqual(rolodexLines(ATTY, FIRM), ["Example, Pat Q, Jr.", "Example & Partners LLP", "1 Main St", "Hartford, CT 06101", "Phone: 555-3", "Fax: 555-4"]);
   assert.equal(attorneyName(null), "");
   assert.equal(clientName(null), "");
   assert.deepEqual(firmAddress(null), []);
-  assert.deepEqual(rolodexLines(null, null), []);
 });
 
 test("loadCaseRecord: joins, neighbours, live badges; orphan attorney/client load as null", async () => {

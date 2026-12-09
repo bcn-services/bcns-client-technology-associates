@@ -97,10 +97,10 @@ test("partial (mirror): expenses update errors, funds clear → clearfailed=expe
 test("list after clear: cleared rows gone, reversal pair listed until cleared, Y and cleared rows never listed", async () => {
   const db = fakeDb(world());
   const ids = async () => (await listUncleared(db, "X")).map((r) => `${r.kind}:${r.id}`).sort();
-  assert.deepEqual(await ids(), ["Expense:7", "Expense:8", "Funds:-21", "Funds:21", "Funds:7"].sort());
+  assert.deepEqual(await ids(), ["Expense:7", "Expense:8", "Income:-21", "Income:21", "Income:7"].sort());
   await runClearRows(form({}, ["8"], ["-21"]), deps(db));
-  assert.deepEqual(await ids(), ["Expense:7", "Funds:21", "Funds:7"].sort());
-  assert.deepEqual((await listUncleared(db, "Y")).map((r) => `${r.kind}:${r.id}`).sort(), ["Expense:9", "Funds:22"]);
+  assert.deepEqual(await ids(), ["Expense:7", "Income:21", "Income:7"].sort());
+  assert.deepEqual((await listUncleared(db, "Y")).map((r) => `${r.kind}:${r.id}`).sort(), ["Expense:9", "Income:22"]);
 });
 
 test("session failure propagates: no write, no redirect", async () => {

@@ -202,18 +202,11 @@ const join = (sep: string, ...xs: unknown[]) => xs.map((x) => (x == null ? "" : 
 
 /** "Pat Q Example, Jr., Esq." — blank when the row is missing. */
 export const attorneyName = (a: Row | null) => (a ? labelLines(a as unknown as LabelAttorney, null)[0] ?? "" : "");
-/** Last name first, for the rolodex card and the picker: "Example, Pat Q, Jr." */
+/** Last name first, for the picker and income Source: "Example, Pat Q, Jr." */
 export const rolodexName = (a: Row | null) => (a ? join(", ", a.attylastname, join(" ", a.attyfirstname, a.attymiddlename), a.attysuffix) : "");
 export const clientName = (c: Row | null) => (c ? join(" ", c.clienttitle, c.clientfirstname, c.clientlastname) : "");
 /** Street lines and "City, ST zip"; [] when the firm row is missing. */
 export const firmAddress = (f: Row | null) => (f ? labelLines(null, { ...(f as unknown as LabelFirm), frmname: "" }) : []);
-
-export function rolodexLines(atty: Row | null, firm: Row | null): string[] {
-  return [
-    rolodexName(atty), join("", firm?.frmname), ...firmAddress(firm),
-    firm?.frmphone ? `Phone: ${join("", firm.frmphone)}` : "", firm?.frmfax ? `Fax: ${join("", firm.frmfax)}` : "",
-  ].filter(Boolean);
-}
 
 async function one(db: Db, table: string, col: string, v: unknown): Promise<Row | null> {
   if (v == null) return null;

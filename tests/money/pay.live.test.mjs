@@ -130,7 +130,7 @@ test("no open bills → 'No open bills on this case', no pay buttons", { skip },
 test("staff: no Bill payment controls rendered", { skip }, async () => {
   await addBill({ billdate: "2026-08-21" });
   await staff.goto(`/funds/${fundsId}`);
-  await staff.getByRole("heading", { name: /^Funds #/ }).waitFor();
+  await staff.getByRole("heading", { name: /^Income #/ }).waitFor();
   assert.equal(await staff.getByRole("region", { name: "Bill payment" }).count(), 0);
   assert.equal(await staff.getByRole("button", { name: "Mark bill paid" }).count(), 0);
 });
@@ -147,7 +147,7 @@ test("staff POST through the real pay action (admin-rendered form, staff cookies
   await ctx.addCookies(await staff.context().cookies());
   await page.getByRole("button", { name: "Mark bill paid" }).click();
   await page.waitForURL(/payerror=forbidden/);
-  await page.getByTestId("pay-error").or(page.getByRole("heading", { name: /^Funds #/ })).first().waitFor();
+  await page.getByTestId("pay-error").or(page.getByRole("heading", { name: /^Income #/ })).first().waitFor();
   const b = await bill(id);
   assert.equal(b.billnotice, "1st");
   assert.equal(b.billpaiddate, null);

@@ -54,7 +54,7 @@ test("record opens locked, shows fixture values, attorney, firm, client, slots; 
   const main = page.locator("main");
   await assert.doesNotReject(main.getByRole("heading", { name: new RegExp(String(ID)) }).waitFor());
   const text = await main.innerText();
-  for (const s of ["Pat Example", "Example & Partners LLP", "Sam Sample", "Bills", "Funds received", "Expenses"]) assert.ok(text.includes(s), s);
+  for (const s of ["Pat Example", "Example & Partners LLP", "Sam Sample", "Bills", "Income received", "Expenses"]) assert.ok(text.includes(s), s);
   assert.equal(await page.locator("#f-casetitle").inputValue(), snapshot.casetitle);
   assert.equal(await page.locator("#f-casestartdate").inputValue(), String(snapshot.casestartdate).slice(0, 10));
   assert.equal(await page.locator("#f-status").inputValue(), snapshot.status);
@@ -138,6 +138,4 @@ test("unchanged save through the action: legacy newline in a single-line field w
 test("non-numeric id 404s; array searchParams do not 500", { skip }, async () => {
   assert.equal((await page.goto("/cases/abc")).status(), 404);
   assert.equal((await page.goto(`/cases/${ID}?saved=1&saved=0&error=x&error=y&t=1&t=2`)).status(), 200);
-  assert.equal((await page.goto(`/cases/${ID}/rolodex`)).status(), 200);
-  assert.ok((await page.locator("body").innerText()).includes("Example, Pat"));
 });
