@@ -10,7 +10,7 @@ const asUser = (id, body) => `set role authenticated; select set_config('request
 before(() => {
   resetDb(); sql(rows.map(([t, r]) => insertSql(t, r)).join("\n")); syncSequences();
   sql(`insert into auth.users (id, email) values ('${STAFF_ID}','staff@example.test'), ('${ADMIN_ID}','admin@example.test');`);
-  sql(insertSql("profiles", { id: STAFF_ID, email: "staff@example.test", role: "staff" }));
+  sql(insertSql("profiles", { id: STAFF_ID, email: "staff@example.test", role: "staff", financeaccess: true }));
   sql(insertSql("profiles", { id: ADMIN_ID, email: "admin@example.test", role: "admin" }));
 });
 
@@ -27,8 +27,8 @@ test("insert/update/delete of one tblexpenses row produces three audit_log rows"
   assert.deepEqual(logged[2], ["DELETE", "false", "true"]);
 });
 
-test("every public table except audit_log has a trigger named audit", () => {
-  const tables = sql("select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' and table_name <> 'audit_log'").map((r) => r[0]);
+test("every public table except audit_log and case_opens (view history, not firm data) has a trigger named audit", () => {
+  const tables = sql("select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' and table_name not in ('audit_log', 'case_opens')").map((r) => r[0]);
   assert.ok(tables.length > 0);
   for (const t of tables) {
     assert.equal(one(`select count(*) from pg_trigger where tgname = 'audit' and tgrelid = '${t}'::regclass`), "1", `${t} missing audit trigger`);
