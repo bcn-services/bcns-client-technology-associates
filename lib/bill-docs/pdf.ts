@@ -63,5 +63,3 @@ export const ymd = (d: string) => d.slice(0, 10).split("-").map(Number) as [numb
 export const mdyy = (d: string | null): string => { if (!d) return ""; const [y, m, day] = ymd(d); return `${m}/${day}/${String(y % 100).padStart(2, "0")}`; };
 /** VBA `#,###`: cents → whole dollars, half away from zero, with commas; 0 → "0" (VBA would print nothing). */
 export const dollars = (c: number): string => fmtCents(Math.sign(c) * Math.floor((Math.abs(c) + 50) / 100) * 100).slice(0, -3);
-/** VBA `Format(h, "fixed")`: thousandths → 2 decimals, half-up. */
-export const fixed2 = (t: number): string => { const h = Math.floor((t + 5) / 10); return `${Math.trunc(h / 100)}.${String(h % 100).padStart(2, "0")}`; };

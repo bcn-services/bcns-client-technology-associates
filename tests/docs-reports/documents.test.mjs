@@ -65,13 +65,13 @@ test("a case's list is that case's rows only", async () => {
 
 test("a row the query filter let through is still dropped by the list's own re-check", async () => {
   // A db whose .eq() is a no-op — stands in for a driver, view or policy that ignored the filter.
-  const leaky = { from: () => { const b = { select: () => b, eq: () => b, order: () => b, then: (r) => r({ data: seeded().tables.tblscanneddocument, error: null }) }; return b; } };
+  const leaky = { from: () => { const b = { select: () => b, eq: () => b, is: () => b, order: () => b, then: (r) => r({ data: seeded().tables.tblscanneddocument, error: null }) }; return b; } };
   const rows = await listCaseDocuments(leaky, SESSION, 101);
   assert.deepEqual(rows.map((r) => r.id).sort(), [1, 3], "another case's row reached the panel");
 });
 
 test("a read error is an error, never a silently empty list", async () => {
-  const broken = { from: () => { const b = { select: () => b, eq: () => b, order: () => b, limit: () => b, then: (r) => r({ data: null, error: { message: "boom" } }) }; return b; } };
+  const broken = { from: () => { const b = { select: () => b, eq: () => b, is: () => b, order: () => b, limit: () => b, then: (r) => r({ data: null, error: { message: "boom" } }) }; return b; } };
   await assert.rejects(() => listCaseDocuments(broken, SESSION, 101), /tblscanneddocument case read: boom/);
 });
 
@@ -151,6 +151,38 @@ test("a failed putFile leaves no row behind", async () => {
   const storage = { async putFile() { throw new Error("bucket gone"); } };
   await assert.rejects(() => createCaseDocument(db, storage, SESSION, 101, { name: "a", type: "text/plain", bytes: new Uint8Array([1]) }, "2026-02-01", "t"), /bucket gone/);
   assert.equal(db.writes, 0);
+});
+
+// --- expense and income documents need finance access ------------------------
+
+const money = () => fakeDb({
+  tblscanneddocument: [
+    { id: 1, caseid: 101, expenseid: null, incomeid: null, filename: "cases/101/a" },
+    { id: 2, caseid: 101, expenseid: 7, incomeid: null, filename: "cases/101/b" },
+    { id: 3, caseid: null, expenseid: null, incomeid: 8, filename: "cases/0/c" },
+    { id: 4, caseid: null, expenseid: 9, incomeid: null, filename: "cases/0/d" },
+    { id: 5, caseid: null, expenseid: null, incomeid: null, billid: 3, filename: "cases/0/e" },
+  ],
+});
+const ids = (rows) => rows.map((r) => r.id).sort();
+
+test("without financeAccess (false or not passed) expense and income documents are neither listed nor loadable", async () => {
+  for (const who of [{ ...SESSION, financeAccess: false }, SESSION]) {
+    assert.deepEqual(ids(await listAllDocuments(money(), who)), [1, 5]);
+    // filtered before the limit: hidden rows do not use up the page
+    assert.equal((await listAllDocuments(money(), who, 2)).length, 2);
+    assert.deepEqual(ids(await listCaseDocuments(money(), who, 101)), [1]);
+    for (const id of [2, 3, 4]) assert.equal(await code(() => loadDocument(money(), who, id)), "notfound");
+    assert.equal((await loadDocument(money(), who, 1, 101)).id, 1);
+    assert.equal((await loadDocument(money(), who, 5)).id, 5);
+  }
+});
+
+test("with financeAccess every document is listed and loadable", async () => {
+  const who = { ...SESSION, financeAccess: true };
+  assert.deepEqual(ids(await listAllDocuments(money(), who)), [1, 2, 3, 4, 5]);
+  assert.deepEqual(ids(await listCaseDocuments(money(), who, 101)), [1, 2]);
+  for (const id of [2, 3, 4]) assert.equal((await loadDocument(money(), who, id)).id, id);
 });
 
 // --- the case-page panel -----------------------------------------------------
@@ -266,6 +298,8 @@ test("live: a forged case scope never widens access to a real document", { skip:
   assert.equal(r.error, null);
   if (!r.data.length) return; // nothing uploaded yet in this stack
   const { id, caseid } = r.data[0];
-  assert.equal((await loadDocument(db, SESSION, id, caseid)).id, id);
-  assert.equal(await code(() => loadDocument(db, SESSION, id, caseid + 1)), "notfound");
+  // The first document may belong to an expense, which needs finance access to read at all.
+  const reader = { ...SESSION, financeAccess: true };
+  assert.equal((await loadDocument(db, reader, id, caseid)).id, id);
+  assert.equal(await code(() => loadDocument(db, reader, id, caseid + 1)), "notfound");
 });

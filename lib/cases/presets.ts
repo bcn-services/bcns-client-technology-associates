@@ -86,6 +86,16 @@ export function workStatus(db: Db, pointMan: string, sort: WorkStatusSort): Prom
   });
 }
 
+/** The sheet's search box: every word somewhere in case #, title, status, waiting-for, due text or point man. */
+export function searchWorkStatus(rows: WorkStatusRow[], q: string): WorkStatusRow[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    const hay = [r.caseid, r.casetitle, r.casestatdescription, r.casestatwaitingfor, r.casestatduedatedescription, r.casestatpointman]
+      .map((v) => String(v ?? "")).join("\n").toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
 // ---------- Waiting For ----------
 
 export const WAITING_FOR = ["Initial Advance and Initial Case Material", "Initial Advance", "Initial Case Material"] as const;
@@ -122,13 +132,13 @@ export function waitingFor(db: Db): Promise<Result<WaitingForRow>> {
 
 export type OtherExpertsRow = { caseid: number; casetitle: string; otherexperts: string | null };
 
-/** Legacy OtherExpertsSearch: case-insensitive substring of otherexperts, by case #. Blank term = no rows. */
+/** Legacy OtherExpertsSearch: case-insensitive substring of otherexperts, newest case # first. Blank term = no rows. */
 export function otherExperts(db: Db, term: string): Promise<Result<OtherExpertsRow>> {
   const d = db as unknown as Loose;
   const t = term.trim();
   return guard("other experts", async () => (t
     ? all<OtherExpertsRow>(() => d.from("tblcase").select("caseid, casetitle, otherexperts")
-      .ilike("otherexperts", `%${escapeLike(t)}%`).order("caseid"), "tblcase")
+      .ilike("otherexperts", `%${escapeLike(t)}%`).order("caseid", { ascending: false }), "tblcase")
     : []));
 }
 

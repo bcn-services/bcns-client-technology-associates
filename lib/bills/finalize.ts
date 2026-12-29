@@ -46,6 +46,8 @@ export type FinalizeData = {
   broken: boolean;
   /** Timesheet revision: the superseded bill's STORED rate per person ([personid, cents]). */
   prior: [number | null, number][];
+  /** A revision: what the superseded bill's saved lines add up to (cents), shown beside the new total. */
+  supersededBalance: number | null;
   warnings: PricingWarning[];
   /** A timesheet with no time rows. */
   empty: boolean;
@@ -119,8 +121,8 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
   const [kase, stored, names, acts, funds, prev, prevLines] = await Promise.all([
     db.from("tblcase").select("casetitle, casestartdate, billingalert, billingcc").eq("caseid", bill.billcaseid).maybeSingle(),
     storedLines(db, billid),
-    all<{ personid: number; initials: string; billingfactor: number | string }>(
-      () => db.from("tblbillingnames").select("personid, initials, billingfactor").order("personid", { ascending: true }), "tblbillingnames"),
+    all<{ personid: number; initials: string; billingfactor: number | string; billseparately: boolean }>(
+      () => db.from("tblbillingnames").select("personid, initials, billingfactor, billseparately").order("personid", { ascending: true }), "tblbillingnames"),
     open ? all<{ actid: number; actdate: string; actdescription: string; acthrs: number | string; actwho: number | null }>(
       () => db.from("tblactivity").select("actid, actdate, actdescription, acthrs, actwho").eq("actbillid", billid)
         .order("actdate", { ascending: true }).order("actid", { ascending: true }), "tblactivity") : [],
@@ -141,7 +143,8 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
   let warnings: PricingWarning[] = [];
   if (open) {
     const billType = bill.billtype!;
-    const seen = new Set(acts.map((a) => a.actwho));
+    // People on the bill now, plus those the superseded bill totalled (their factor picks the shared line's prefill).
+    const seen = new Set([...acts.map((a) => a.actwho), ...prevLines.map((l) => l.personid)]);
     const factors: Record<number, number> = {};
     for (const n of names) if (seen.has(n.personid)) factors[n.personid] = thousandths(n.billingfactor);
     const input: PricingInput = {
@@ -150,6 +153,7 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
       caseStartDate: kase.data?.casestartdate ?? bill.billdate,
       activity: acts.map((a) => ({ date: a.actdate, description: a.actdescription ?? "", hours: thousandths(a.acthrs), personid: a.actwho, id: a.actid })),
       factors,
+      separate: names.filter((n) => n.billseparately === true && seen.has(n.personid)).map((n) => n.personid),
       funds: creditsForBill(funds.map((f) => ({ date: f.fndsdate, type: f.fndstype, amount: toCents(f.fndspmt), fndsbillid: f.fndsbillid, id: f.fndsid })), billid),
     };
     const priced = priceBill(input);
@@ -176,6 +180,7 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
     revised,
     broken: brokenFinalize(bill, stored),
     prior,
+    supersededBalance: prevLines.length ? summarize(prevLines).balance : null,
     warnings,
     empty: base?.billType === "timesheet" && base.input.activity.length === 0,
     fingerprint,

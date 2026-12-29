@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import { LIST_KINDS, listCases, quickSpec, runSearch, type ListKind } from "@/lib/cases/search";
+import { recentCases } from "@/lib/cases/recent";
 import { ResultsTable } from "./results-table";
 
 export const dynamic = "force-dynamic";
@@ -9,13 +10,16 @@ export const dynamic = "force-dynamic";
 type Params = { q?: string; list?: string; page?: string };
 
 export default async function CasesPage({ searchParams }: { searchParams: Params }) {
-  await requireSession();
+  const session = await requireSession();
   const db = createServerClient();
   const q = (searchParams.q ?? "").trim();
   const spec = quickSpec(q);
   const kind: ListKind = LIST_KINDS.some((l) => l.kind === searchParams.list) ? (searchParams.list as ListKind) : "newest";
   const page = Math.max(0, Number.parseInt(searchParams.page ?? "0", 10) || 0);
-  const [result] = await Promise.all([spec ? runSearch(db, spec) : listCases(db, kind, page)]);
+  const [result, recent] = await Promise.all([
+    spec ? runSearch(db, spec) : listCases(db, kind, page),
+    recentCases(db, session.userId),
+  ]);
   const more = !("error" in result) && result.more;
 
   return (
@@ -24,6 +28,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Params
         <h1 className="text-xl font-semibold">Cases</h1>
         <span className="flex gap-3">
           <Link href="/cases/new" className="text-sm text-blue-700 hover:underline">New case</Link>
+          <Link href="/cases/lists/work-status" className="text-sm text-blue-700 hover:underline">Work status</Link>
           <Link href="/cases/lists" className="text-sm text-blue-700 hover:underline">Case lists</Link>
           <Link href="/cases/search" className="text-sm text-blue-700 hover:underline">Advanced search</Link>
         </span>
@@ -34,6 +39,18 @@ export default async function CasesPage({ searchParams }: { searchParams: Params
         <button type="submit" className="rounded bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-700">Search</button>
         {q && <Link href="/cases" className="px-2 py-1.5 text-sm text-slate-600 hover:underline">Clear</Link>}
       </form>
+      {recent.length > 0 && (
+        <section aria-labelledby="recent-h" className="space-y-1 text-sm">
+          <h2 id="recent-h" className="font-semibold">Recent cases</h2>
+          <ul className="grid gap-x-4 sm:grid-cols-2">
+            {recent.map((c) => (
+              <li key={c.caseid} className="truncate">
+                <Link href={`/cases/${c.caseid}`} className="text-blue-700 hover:underline">{c.caseid} {c.casetitle}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!spec && (
         <nav aria-label="Case lists" className="flex flex-wrap gap-1 text-sm">
           {LIST_KINDS.map((l) => (

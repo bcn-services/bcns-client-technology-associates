@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { fmtMoney } from "@/lib/bills/edit";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Recent funds received, newest first. */
 export default async function FundsListPage() {
-  await requireSession();
+  await requireFinance();
   const rows = await listRecentFunds(createServerClient() as unknown as Db);
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">

@@ -31,7 +31,7 @@ export async function listCaseTime(db: Db, caseId: number): Promise<CaseTimeRow[
   return ((act.data ?? []) as Omit<CaseTimeRow, "initials">[]).map((r) => ({ ...r, initials: (r.actwho != null && initials.get(r.actwho)) || "" }));
 }
 
-/** Sum of unbilled rows ("2.000"); unbilled := actbilled = false AND actbillid is null — both tested. */
+/** Sum of unbilled rows ("2.00"); unbilled := actbilled = false AND actbillid is null — both tested. */
 export function unbilledHours(rows: Pick<CaseTimeRow, "acthrs" | "actbilled" | "actbillid">[]): string {
   return fmtHours(rows.filter((r) => r.actbilled === false && r.actbillid == null).reduce((t, r) => t + thousandths(r.acthrs), 0));
 }

@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { firmToday } from "@/lib/cases/presets";
@@ -14,7 +14,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /** New expense: blank case = firm-wide; `?case=` prefills the case. On error the redirect echoes every field. */
 export default async function NewExpensePage({ searchParams }: { searchParams: Params }) {
-  await requireSession();
+  await requireFinance();
   const db = createServerClient() as unknown as Db;
   const [types, people] = await Promise.all([
     listActiveTypes(db),

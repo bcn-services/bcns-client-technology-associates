@@ -13,7 +13,7 @@ const TABLES = [
   "tblfundsrcvd", "tblsrvauth", "tblcaseresult", "tbl_scannedbillandcheck", "tblscanneddocument",
 ];
 
-// SYNC_SKIP (sync.sh sets it to tblactivity): those tables are neither cleared nor loaded.
+// SYNC_SKIP (sync.sh sets it to tblactivity,tblbillingnames): those tables are neither cleared nor loaded.
 let skip;
 try { skip = syncSkip(TABLES); } catch (e) { process.stderr.write(`${e.message}\n`); process.exit(2); }
 

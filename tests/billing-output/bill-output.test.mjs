@@ -62,7 +62,7 @@ const legacy = [
 for (const [who, session] of [["admin", ADMIN], ["staff", STAFF]]) {
   test(`legacy bills: case panel (${who}) renders exactly what it rendered before item 8, with no output reads`, async () => {
     const db = fakeDb({ tblbills: legacy, tblfundsrcvd: [] });
-    assert.equal(renderToStaticMarkup(await BillsPanel({ caseId: LCASE, db, session })), BEFORE[`panel-${who}`]);
+    assert.equal(renderToStaticMarkup(await BillsPanel({ caseId: LCASE, db, session, financeAccess: true })), BEFORE[`panel-${who}`]);
     assert.deepEqual(db.calls.filter((c) => c[1] === "select").map((c) => c[0]), ["tblbills", "tblfundsrcvd"]);
   });
   test(`legacy bills: /bills (${who}) renders exactly what it rendered before item 8, with no output reads`, async () => {
@@ -124,7 +124,7 @@ function check(row, id, [state, download, finalize, send, notice], { list = fals
 
 test("case panel, admin: each typed bill's state and exactly the actions the rules allow", async () => {
   const db = fakeDb({ tblbills: BILLS, tblbilllines: LINES, tblfundsrcvd: [] });
-  const html = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db, session: ADMIN }));
+  const html = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db, session: ADMIN, financeAccess: true }));
   for (const [id, want] of Object.entries(EXPECT)) check(outputRow(html, id), id, want);
   assert.equal(html.match(/data-testid="bill-output-row"/g).length, BILLS.length);
   // Two batched output reads, not one per bill.
@@ -135,7 +135,7 @@ test("case panel, admin: each typed bill's state and exactly the actions the rul
 
 test("case panel, staff: state and Download only — never Finalize / Send / Send notice, and no output reads", async () => {
   const db = fakeDb({ tblbills: BILLS, tblbilllines: LINES, tblfundsrcvd: [] });
-  const html = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db, session: STAFF }));
+  const html = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db, session: STAFF, financeAccess: true }));
   for (const [id, [state, download]] of Object.entries(EXPECT)) check(outputRow(html, id), id, [state, download, false, false, false]);
   assert.doesNotMatch(html, /\/finalize"|\/send"|\/send\?|\/notice"/);
   assert.deepEqual(db.calls.filter((c) => c[1] === "select").map((c) => c[0]), ["tblbills", "tblfundsrcvd"]);
@@ -143,12 +143,12 @@ test("case panel, staff: state and Download only — never Finalize / Send / Sen
 
 test("case panel: the case-bill rows keep one link each and no /billed/ text; a failed output read is a note", async () => {
   const db = fakeDb({ tblbills: BILLS, tblbilllines: LINES, tblfundsrcvd: [] });
-  const html = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db, session: ADMIN }));
+  const html = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db, session: ADMIN, financeAccess: true }));
   for (const m of html.matchAll(/<tr data-testid="case-bill"[^>]*>(.*?)<\/tr>/g)) assert.equal(m[1].match(/<a /g).length, 1);
   assert.doesNotMatch(html.replace(/<[^>]+>/g, " "), /billed/i);
   assert.doesNotMatch(html, /<button|<input|<form/);
   const broken = { ...db, from: (t) => (t === "tblbilllines" ? { select: () => { throw new Error("boom"); } } : db.from(t)) };
-  const html2 = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db: broken, session: ADMIN }));
+  const html2 = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db: broken, session: ADMIN, financeAccess: true }));
   assert.match(html2, /Bill output could not be loaded\./);
   assert.match(html2, /data-testid="case-bill"/); // the rest of the panel still renders
 });

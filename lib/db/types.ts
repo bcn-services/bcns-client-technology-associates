@@ -70,6 +70,24 @@ export type Database = {
         }
         Relationships: []
       }
+      case_opens: {
+        Row: {
+          userid: string
+          caseid: number
+          openedat: string
+        }
+        Insert: {
+          userid: string
+          caseid: number
+          openedat?: string
+        }
+        Update: {
+          userid?: string
+          caseid?: number
+          openedat?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           id: string
@@ -77,6 +95,7 @@ export type Database = {
           role: string
           personid: number | null
           createdat: string
+          financeaccess: boolean
         }
         Insert: {
           id: string
@@ -84,6 +103,7 @@ export type Database = {
           role: string
           personid?: number | null
           createdat?: string
+          financeaccess?: boolean
         }
         Update: {
           id?: string
@@ -91,6 +111,7 @@ export type Database = {
           role?: string
           personid?: number | null
           createdat?: string
+          financeaccess?: boolean
         }
         Relationships: []
       }
@@ -240,16 +261,19 @@ export type Database = {
           personid: number
           initials: string
           billingfactor: number
+          billseparately: boolean
         }
         Insert: {
           personid?: number
           initials: string
           billingfactor: number
+          billseparately?: boolean
         }
         Update: {
           personid?: number
           initials?: string
           billingfactor?: number
+          billseparately?: boolean
         }
         Relationships: []
       }

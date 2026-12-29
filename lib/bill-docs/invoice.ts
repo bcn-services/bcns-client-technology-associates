@@ -4,16 +4,17 @@
  * or the bill's stored `billbalance`; nothing here imports rates.ts or the pricing engine's price functions.
  *
  * Formats follow the VBA: activity and payment rows `M/D/YY`, the retainer row `mm/dd/yy`, estimate rows "TBD",
- * activity hours `Format(x, "fixed")` (2 decimals), money `#,###` (whole dollars), document date `mmmm dd, yyyy`.
+ * activity hours 2 decimals (3 for an old 1/8-hour record, so the rows add up to the total), money `#,###` (whole dollars), document date `mmmm dd, yyyy`.
  * Letterhead and TAX ID come from config (BILL_LETTERHEAD / BILL_TAX_ID); unset → that row is not drawn.
  */
 import type { PDFFont, PDFPage } from "pdf-lib";
 import type { StorageAdapter } from "@/lib/storage";
 import { getConfig } from "@/lib/env";
+import { fmtHours } from "@/lib/time/week";
 import type { Db } from "@/lib/time/entries";
 import type { Session } from "@/lib/auth/session";
 import { toCents, fmtCents } from "@/lib/expenses/list";
-import { INK, W, H, L, R, RCOL, wrap, openDoc, drawLetterhead, ymd, mdyy, dollars, fixed2 } from "./pdf";
+import { INK, W, H, L, R, RCOL, wrap, openDoc, drawLetterhead, ymd, mdyy, dollars } from "./pdf";
 import { labelLines, type LabelAttorney, type LabelFirm } from "@/lib/cases/search";
 import { brokenFinalize, storedLines } from "@/lib/bills/finalize";
 import { summarize, type BillLine } from "@/lib/bills/lines";
@@ -88,7 +89,7 @@ export function invoiceRows(lines: BillLine[], estimated: boolean): Row[] {
     else if (l.rate !== null) rows.push({ gap: true }, { total: l.description, charges: `${dollars(l.amount)}${l.kind === "estimate" ? "(est.)" : ""}` }, { gap: true });
     else if (l.kind === "estimate") rows.push({ date: "TBD", ref: l.description, hrs: `${(l.hours ?? 0) / 1000} hrs (est.)` });
     else if (l.kind === "expense") rows.push({ ref: l.description, charges: `$${dollars(l.amount)}${est ? ` ${est}` : ""}` });
-    else if (l.hours !== null) rows.push({ date: mdyy(l.linedate), ref: l.description, hrs: `${fixed2(l.hours)} hrs` });
+    else if (l.hours !== null) rows.push({ date: mdyy(l.linedate), ref: l.description, hrs: `${fmtHours(l.hours)} hrs` });
     else rows.push({ date: mmddyy(l.linedate), ref: l.description, charges: dollars(l.amount) });
   }
   // Collapse runs of gaps and drop leading/trailing ones.

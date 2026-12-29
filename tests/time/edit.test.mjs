@@ -35,7 +35,7 @@ const filters = (chain) => chain.filter((c) => c[0] === "eq" || c[0] === "is").m
 const STAFF = { personId: 1, role: "staff" };
 const ADMIN = { personId: 2, role: "admin" };
 const ORIG = { caseId: "90001", date: "2026-09-10", hours: "2", description: "Old" };
-const EDIT = { ...ORIG, hours: "2.125", description: "New", orig: ORIG };
+const EDIT = { ...ORIG, hours: "2.13", description: "New", orig: ORIG };
 const refused = (code) => (e) => e instanceof TimeInputError && e.code === code;
 
 // --- filters on the UPDATE chain ---
@@ -123,7 +123,7 @@ test("a DB write error is a plain Error, not a TimeInputError", async () => {
 test("update payload holds only the changed columns", async () => {
   const db = okDb();
   await updateEntry(db, STAFF, 5, EDIT);
-  assert.deepEqual(payload(db), { acthrs: "2.125", actdescription: "New" });
+  assert.deepEqual(payload(db), { acthrs: "2.13", actdescription: "New" });
 });
 test("update payload never carries forged actwho/actbilled/actbillid", async () => {
   const db = okDb();
@@ -206,4 +206,12 @@ test("no browser confirm and no client component on the time pages", () => {
 test("/time itself renders no Save/Delete buttons (only /time/[id] passes submitLabel)", () => {
   const src = readFileSync(new URL("../../app/time/page.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(src, /submitLabel|deleteEntry/);
+});
+
+test("an older 3-decimal value saves unchanged and is not rewritten; changing it to 3 decimals is refused", async () => {
+  const old = { ...ORIG, hours: "2.125" };
+  const db = okDb();
+  await updateEntry(db, ADMIN, 5, { ...old, description: "New", orig: old });
+  assert.deepEqual(payload(db), { actdescription: "New" });
+  await assert.rejects(updateEntry(okDb(), ADMIN, 5, { ...old, hours: "2.375", orig: old }), refused("hours"));
 });

@@ -19,7 +19,7 @@ import { firstFreeName, loadNewBill } from "@/lib/bills/create";
 import { defaultRates } from "@/lib/bills/rates";
 import { fmtHours, thousandths } from "@/lib/time/week";
 import { NEW_SA_STATUS, saContact, saFileBase, saKey, saSubject, shortDate } from "@/lib/cases/service-auths";
-import { INK, W, H, L, R, wrap, openDoc, drawLetterhead, mdyy, dollars, fixed2, type TextFn } from "./pdf";
+import { INK, W, H, L, R, wrap, openDoc, drawLetterhead, mdyy, dollars, type TextFn } from "./pdf";
 import type { InvoiceConfig } from "./invoice";
 
 export type SaDocRow = { date: string; text: string; hrs: number };
@@ -120,7 +120,7 @@ export async function renderServiceAuth(d: SaDoc, cfg: InvoiceConfig): Promise<U
     const parts = wrap(reg, SIZE, clean(r.text), HRS_R - hrsW - DESC);
     if (y - parts.length * LEAD < BOTTOM) { newPage(); header("Date", "Services already performed since last invoice", "Time (hrs)"); }
     text(mdyy(r.date), L, y);
-    right(fixed2(r.hrs), HRS_R, y);
+    right(fmtHours(r.hrs), HRS_R, y);
     for (const part of parts) { text(part, DESC, y); y -= LEAD; }
   }
   if (d.rows.length === 0) y -= 2 * LEAD;

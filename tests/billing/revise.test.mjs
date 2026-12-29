@@ -70,7 +70,7 @@ const world = (bills, activity, hook) => fakeDb({
 const standard = (hook, bills = [bill()]) => world(bills, [
   act(11, "1.500"), act(12, "2.000"),
   act(13, "4.000", { actbillid: 701 }), // another bill's row — must never move
-  act(14, "0.250", { actbilled: false, actbillid: null }), // unbilled
+  act(14, "0.25", { actbilled: false, actbillid: null }), // unbilled
 ], hook);
 const sessionClient = (role) => ({
   auth: { getUser: async () => ({ data: { user: { id: "u1", email: "q@example.test" } } }) },
@@ -112,7 +112,7 @@ test("revise open B with two rows → B′ copies type/hours/balance/estimate/co
   assert.equal(row(db, 13).actbillid, 701, "another bill's row untouched");
   assert.deepEqual(getB(db), { ...before, billnotice: "Cancelled" });
   assert.equal(unbilledHours(await listCaseTime(db, CASE)), unbilledBefore);
-  assert.equal(unbilledBefore, "0.250");
+  assert.equal(unbilledBefore, "0.25");
   const moveUpd = db.calls.filter((c) => c[0] === "tblactivity" && c[1] === "update");
   assert.deepEqual(moveUpd.map((c) => c[2]), [{ actbillid: 880000 }], "row move writes only actbillid");
 });

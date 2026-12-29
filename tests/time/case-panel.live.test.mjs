@@ -24,7 +24,7 @@ const cleanup = async () => ok(await db.from("tblactivity").delete().eq("actcase
 const panel = () => page.getByTestId("time-panel");
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 const unbilled = async () => {
-  const m = norm(await panel().getByTestId("unbilled-hours").innerText()).match(/^Unbilled hours: (\d+\.\d{3})$/);
+  const m = norm(await panel().getByTestId("unbilled-hours").innerText()).match(/^Unbilled hours: (\d+\.\d{2,3})$/);
   assert.ok(m, "unbilled line shape");
   return Math.round(Number(m[1]) * 1000);
 };
@@ -56,9 +56,9 @@ test("live A: /cases/90001 Time panel shows KJS (unbilled) and JON (billed) rows
   await panel().getByRole("heading", { name: "Time" }).waitFor();
   const kjs = panel().getByTestId("time-row").filter({ hasText: "Site inspection" });
   const jon = panel().getByTestId("time-row").filter({ hasText: "Photo review" });
-  assert.match(norm(await kjs.innerText()), /KJS 2\.000 Site inspection$/);
+  assert.match(norm(await kjs.innerText()), /KJS 2\.00 Site inspection$/);
   assert.equal(await kjs.getByTestId("billed-marker").count(), 0);
-  assert.match(norm(await jon.innerText()), /JON 1\.500 Photo review billed$/);
+  assert.match(norm(await jon.innerText()), /JON 1\.50 Photo review billed$/);
   assert.equal(await jon.getByTestId("billed-marker").count(), 1);
   await unbilled();
   const text = await panel().innerText();
@@ -84,12 +84,12 @@ test("live B: panel 'Add entry' → /time?case=90001 pre-filled; the new entry t
   await page.waitForURL((u) => u.pathname === "/time" && u.searchParams.get("case") === "90001");
   assert.equal(await page.locator("#t-case").inputValue(), "90001");
   const desc = `Panel live ${randomUUID().slice(0, 8)}`;
-  await page.locator("#t-hours").fill("0.375");
+  await page.locator("#t-hours").fill("0.38");
   await page.locator("#t-description").fill(desc);
   await page.getByRole("button", { name: /add entry/i }).click();
   await page.getByText(/entry added/i).waitFor();
   await page.goto("/cases/90001");
   const firstRow = norm(await panel().getByTestId("time-row").first().innerText());
-  assert.match(firstRow, new RegExp(`KJS 0\\.375 ${desc}$`));
-  assert.equal(await unbilled(), u0 + 375);
+  assert.match(firstRow, new RegExp(`KJS 0\\.38 ${desc}$`));
+  assert.equal(await unbilled(), u0 + 380);
 });

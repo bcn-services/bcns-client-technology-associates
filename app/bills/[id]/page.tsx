@@ -7,6 +7,7 @@ import type { Db } from "@/lib/time/entries";
 import { loadBill } from "@/lib/bills/edit";
 import { brokenFinalize, storedLines } from "@/lib/bills/finalize";
 import { noticeErrorMessage } from "@/lib/bills/notice";
+import { billMailto, loadSend } from "@/lib/bills/send";
 import { advanceBillNotice, closeBillAs, createBillPdf, editBill, reviseBillAction } from "../actions";
 import { BillView } from "./bill-view";
 
@@ -31,6 +32,11 @@ export default async function BillPage({ params, searchParams }: { params: { id:
     && !!(await resolveLegacyFile(dir, "bill", billfilename).catch((e) => { console.error("bill legacy file:", id, e); return null; }));
   const admin = session.role === "admin";
   const error = first(searchParams.error);
+  // "Email bill": admins only, like the send page. A failed read just hides it.
+  const emailHref = admin
+    ? await loadSend(db, id).then((s) => s && billMailto(s, getConfig().billCcEmail, legacyFile))
+      .catch((e) => { console.error("bill email draft:", id, e); return null; })
+    : null;
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
       <h1 className="text-xl font-semibold">Bill #{id}</h1>
@@ -46,6 +52,7 @@ export default async function BillPage({ params, searchParams }: { params: { id:
         saved={first(searchParams.saved) === "1"}
         broken={broken}
         legacyFile={legacyFile}
+        emailHref={emailHref}
       />
     </main>
   );

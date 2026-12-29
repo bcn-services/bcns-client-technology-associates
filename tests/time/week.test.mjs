@@ -72,7 +72,7 @@ test("week of 2026-01-15: only person 1's rows in Mon 01-12..Sun 01-18, grouped 
   const rows = await listWeek(db(), 1, monday);
   assert.deepEqual(rows.map((r) => r.actid), [11, 12, 1, 13, 14]);
   const g = groupByDay(rows);
-  assert.deepEqual(g.days.map((d) => [d.date, d.total]), [["2026-01-12", "1.375"], ["2026-01-15", "2.100"], ["2026-01-18", "0.200"]]);
+  assert.deepEqual(g.days.map((d) => [d.date, d.total]), [["2026-01-12", "1.375"], ["2026-01-15", "2.10"], ["2026-01-18", "0.20"]]);
   // hand sum: 1.250 + 0.125 + 2.000 + 0.100 + 0.200 = 3.675
   assert.equal(g.total, "3.675");
   assert.equal(rows[0].tblcase.casetitle, "Fixture case");
@@ -156,7 +156,7 @@ test("admin ?who=2 page shows JON's fixture row; staff ?who=2 page shows only th
 // Unbilled by case
 test("unbilled: case 90001 at 2.000 from fixture-mirroring rows (JON's billed 1.5 excluded)", async () => {
   const out = await unbilledByCase(fakeDb({ tblactivity: [row(1, "2026-01-15", 2, 1), row(2, "2026-01-16", 1.5, 2, { billed: true })] }));
-  assert.deepEqual(out, [{ caseid: 90001, casetitle: "Fixture case", hours: "2.000" }]);
+  assert.deepEqual(out, [{ caseid: 90001, casetitle: "Fixture case", hours: "2.00" }]);
 });
 const UNB = [
   row(1, "2026-01-15", "2.000", 1),
@@ -165,11 +165,11 @@ const UNB = [
 ];
 test("guard g: a row with actbilled=true and actbillid null is excluded", async () => {
   const out = await unbilledByCase(fakeDb({ tblactivity: [...UNB, row(40, "2026-01-15", "0.500", 1, { billed: true })] }));
-  assert.equal(out.find((c) => c.caseid === 90001).hours, "2.000", "actbilled=true row counted as unbilled");
+  assert.equal(out.find((c) => c.caseid === 90001).hours, "2.00", "actbilled=true row counted as unbilled");
 });
 test("guard h: a row with actbilled=false but actbillid set is excluded", async () => {
   const out = await unbilledByCase(fakeDb({ tblactivity: [...UNB, row(41, "2026-01-15", "0.750", 1, { billid: 9 })] }));
-  assert.equal(out.find((c) => c.caseid === 90001).hours, "2.000", "actbillid-set row counted as unbilled");
+  assert.equal(out.find((c) => c.caseid === 90001).hours, "2.00", "actbillid-set row counted as unbilled");
 });
 test("guard i: a case whose rows are all billed is omitted; a case netting to 0 is omitted", async () => {
   const out = await unbilledByCase(fakeDb({ tblactivity: [...UNB, row(50, "2026-01-15", "0.000", 1, { case: 90003 })] }));
@@ -178,7 +178,7 @@ test("guard i: a case whose rows are all billed is omitted; a case netting to 0 
 test("unbilled: ordered by case #, sums without float drift, pages past 1000 rows", async () => {
   const many = Array.from({ length: 1001 }, (_, i) => row(1000 + i, "2026-01-15", "0.001", 1, { case: 90003 }));
   const out = await unbilledByCase(fakeDb({ tblactivity: [row(2, "2026-01-15", "0.1", 1, { case: 90003 }), row(3, "2026-01-15", "0.2", 1, { case: 90001 }), ...many] }));
-  assert.deepEqual(out, [{ caseid: 90001, casetitle: "Fixture case", hours: "0.200" }, { caseid: 90003, casetitle: "Other case", hours: "1.101" }]);
+  assert.deepEqual(out, [{ caseid: 90001, casetitle: "Fixture case", hours: "0.20" }, { caseid: 90003, casetitle: "Other case", hours: "1.101" }]);
 });
 
 // (j) billed marker
@@ -253,11 +253,12 @@ test("guard f: staff markup has neither the Person select nor the unbilled table
   const html = await render({ role: "staff", personId: 1 }, { week: "2026-01-15" });
   assert.deepEqual([/name="who"/.test(html), /Unbilled hours by case/.test(html)], [false, false]);
 });
-test("row markup: date links to /time/<actid>, case # + title, 3-decimal hours, billed marker", async () => {
+test("row markup: date links to /time/<actid>, case # + title, 2-decimal hours, initials, billed marker", async () => {
   const html = await render({ role: "staff", personId: 1 }, { week: "2026-01-15" });
   assert.match(html, /<a class="underline" href="\/time\/11">2026-01-12<\/a>/);
   assert.match(html, /90001 Fixture case/);
-  assert.match(html, />1\.250</);
+  assert.match(html, />1\.25</);
+  assert.match(html, /<td>KJS<\/td>/);
   assert.equal((html.match(/>billed</g) ?? []).length, 2); // rows 13 (actbillid) and 14 (actbilled)
   assert.match(html, /Week total<\/td><td class="text-right">3\.675/);
 });

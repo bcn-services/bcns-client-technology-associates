@@ -1,5 +1,6 @@
 // Expense list (/expenses): read-only. Type names come from one tblexptype read, never one per row.
 import type { Db } from "@/lib/time/entries";
+import { escapeLike, orElement } from "@/lib/cases/search";
 
 export type ExpenseListRow = {
   expid: number;
@@ -11,7 +12,26 @@ export type ExpenseListRow = {
   expclearedbank: boolean | null;
 };
 export type ExpenseList = { rows: ExpenseListRow[]; totalCents: number; total: string };
-export type ExpenseFilter = { caseId: number | null; month: string | null };
+export type ExpenseFilter = {
+  caseId: number | null;
+  month: string | null;
+  typeId?: number | null;
+  /** Inclusive yyyy-mm-dd bounds. */
+  from?: string | null;
+  to?: string | null;
+  /** Keyword search: every word must appear, in any order. */
+  q?: string;
+};
+
+/** One PostgREST or-string per word; chaining them ANDs the words. */
+const wordFilters = (q: string): string[] =>
+  // ponytail: first 10 words only, to keep the URL short.
+  q.trim().split(/\s+/).filter(Boolean).slice(0, 10).map((w) => {
+    const preds = ["expdscr", "expreason"].map((column) => orElement({ source: "case", column, op: "ilike", value: `%${escapeLike(w)}%` }));
+    // Check # is an integer column (0 = none), so it matches a whole number only.
+    if (/^[1-9]\d{0,8}$/.test(w)) preds.push(`expchecknum.eq.${w}`);
+    return preds.join(",");
+  });
 
 const PAGE = 1000; // PostgREST max-rows on the hosted project; page so "every expense" really is every one
 
@@ -37,8 +57,9 @@ export function fmtCents(c: number): string {
   return `${c < 0 ? "-" : ""}${Math.trunc(abs / 100).toLocaleString("en-US")}.${String(abs % 100).padStart(2, "0")}`;
 }
 
-/** Filters: case only → all of that case's expenses; otherwise the month (firm-wide rows included), plus the case if given. */
+/** Every given filter applies in the query (firm-wide rows included unless a case is given), so the total covers all matches. */
 export async function listExpenses(db: Db, f: ExpenseFilter): Promise<ExpenseList> {
+  const words = wordFilters(f.q ?? "");
   const page = async (from: number, count: boolean) => {
     let q = db.from("tblexpenses").select("expid, expdate, exptype, expdscr, expchecknum, expamount, expclearedbank", count ? { count: "exact" } : undefined);
     if (f.caseId != null) q = q.eq("expcaseid", f.caseId);
@@ -46,6 +67,10 @@ export async function listExpenses(db: Db, f: ExpenseFilter): Promise<ExpenseLis
       const [first, last] = monthBounds(f.month);
       q = q.gte("expdate", first).lte("expdate", last);
     }
+    if (f.typeId != null) q = q.eq("exptype", f.typeId);
+    if (f.from) q = q.gte("expdate", f.from);
+    if (f.to) q = q.lte("expdate", f.to);
+    for (const w of words) q = q.or(w);
     const res = await q.order("expdate").order("expid").range(from, from + PAGE - 1);
     if (res.error) throw new Error(`tblexpenses list: ${res.error.message}`);
     return res as { data: any[] | null; count: number | null };

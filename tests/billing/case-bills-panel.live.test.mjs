@@ -104,7 +104,7 @@ test("staff sees the panel with every bill and no New bill link; admin's New bil
 
 test("journey 03 substance: admin creates a 450.00 bill through /bills/new?case=991352 → case page shows 450.00 in the Bills panel", { skip }, async () => {
   await admin.goto(`/bills/new?case=${CASE_NEW}`);
-  assert.match(await admin.getByText(/unbilled hours/i).innerText(), /2\.000/);
+  assert.match(await admin.getByText(/unbilled hours/i).innerText(), /2\.00/);
   await admin.getByLabel(/balance/i).fill("450.00");
   await admin.getByRole("button", { name: /create bill|save/i }).click();
   await admin.waitForURL(/\/bills\/\d+$/);

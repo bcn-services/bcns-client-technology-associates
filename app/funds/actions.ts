@@ -2,16 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance, requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { runCaseFundsDefaults, runCreateFunds, runUpdateFunds } from "@/lib/funds/save";
 import { runPayBill } from "@/lib/funds/pay";
 import { runReverseFunds } from "@/lib/funds/reverse";
 
-// Staff and admin may record/edit funds; the session check lives inside the run* body (lib/funds/save.ts).
+// Admins and staff with finance access may record/edit funds; the session check lives inside the run* body (lib/funds/save.ts).
 const deps = () => ({
-  session: () => requireSession(),
+  session: () => requireFinance(),
   db: () => createServerClient() as unknown as Db,
   revalidatePath,
   redirect,

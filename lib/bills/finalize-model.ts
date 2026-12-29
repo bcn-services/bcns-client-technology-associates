@@ -3,11 +3,12 @@
  * (save), so the total on screen and the total saved come from the same `finalLines` → `summarize` path.
  * Money is integer cents and hours integer thousandths, parsed from the typed text with string math only.
  *
- * Timesheet: one rate box per total line (`rate.<personid>`, or `rate.none` for time with no person).
+ * Timesheet: one rate box per total line (`rate.none` for the shared line, `rate.<personid>` per person billed
+ * separately) and one invoice line number per time record (`line.<actid>`).
  * Other types: estimate groups (`g.<i>.rate`, `g.<i>.n` item count, `g.<i>.<j>.desc` / `.hours`) then flat
  * lines (`f.<k>.desc` / `.amount`: the retainer charge, the trial expense). Kinds and dates come from the base.
  */
-import { billHours, priceBill, summarize, totalLine, type BillLine, type PricingInput } from "./lines";
+import { billHours, priceBill, summarize, timeRows, totalLine, type BillLine, type PricingInput } from "./lines";
 import { testimonyFor } from "./rates";
 import { fmtCents } from "@/lib/expenses/list";
 
@@ -21,7 +22,7 @@ export type FinalizeBase = { billType: string; input: PricingInput; model: Estim
 export const MAX_ITEMS = 50;
 
 export class FinalizeInputError extends Error {
-  constructor(readonly code: "rate" | "hours" | "amount" | "description" | "lines" | "too-large") {
+  constructor(readonly code: "rate" | "hours" | "amount" | "description" | "lines" | "too-large" | "line" | "group") {
     super(code);
     this.name = "FinalizeInputError";
   }
@@ -33,6 +34,8 @@ const MESSAGES: Record<string, string> = {
   amount: "Amounts must be dollars and cents, like 100.00.",
   description: "Every estimate line with hours needs a description.",
   lines: "Too many estimate lines.",
+  line: "Each time record needs an invoice line number: a whole number like 1 or 2.",
+  group: "A person billed separately can't share an invoice line with anyone else's time. Give those records different numbers.",
   range: "A rate, hours or amount is too large to bill.",
   "too-large": "A rate or total is too large.",
   broken: "Lines missing: use Revise to rebuild this bill",
@@ -63,6 +66,30 @@ export const hoursText = (t: number): string => String(t / 1000);
 /** A timesheet total line's rate-box key. */
 export const rateKey = (personid: number | null): string => `rate.${personid ?? "none"}`;
 
+/** A time record's invoice-line box key. */
+export const lineKey = (key: number): string => `line.${key}`;
+
+/**
+ * The shared line's starting rate on a revision: the superseded bill's own shared total when it has one. An old-style
+ * bill had only a total per person: take the 1.000 person's stored rate, else the default (`unsavedRates` flags both).
+ */
+function priorShared(input: PricingInput, prior: Map<number | null, number>): number | undefined {
+  if (prior.has(null)) return prior.get(null);
+  const lumped = [...prior.keys()].filter((p): p is number => p !== null && !input.separate?.includes(p));
+  const full = lumped.find((p) => input.factors[p] === 1000);
+  return full === undefined ? undefined : prior.get(full);
+}
+
+/**
+ * Timesheet revision: the totals the superseded bill grouped differently, so their starting rate is a guess to check.
+ * That is a total it had no rate for, or a shared line that now takes in someone it totalled on their own.
+ */
+export function unsavedRates(base: FinalizeBase, prior: Map<number | null, number>): (number | null)[] {
+  if (base.billType !== "timesheet" || !prior.size) return [];
+  const joined = [...prior.keys()].some((p) => p !== null && !base.input.separate?.includes(p));
+  return timesheetTotals(base.input).map((l) => l.personid).filter((p) => !prior.has(p) || (p === null && joined));
+}
+
 /** Priced or stored non-timesheet lines → groups (detail items closed by their estimate total) + flat lines. */
 export function toModel(lines: BillLine[]): EstimateModel {
   const groups: Group[] = [];
@@ -87,16 +114,31 @@ export function modelLines(m: EstimateModel): BillLine[] {
   ];
 }
 
-/** Timesheet total lines of the base pricing (one per distinct person; `personid` null = no-person time). */
+/** Timesheet total lines of the base pricing: the shared line (`personid` null), then one per separate person. */
 export const timesheetTotals = (input: PricingInput): BillLine[] =>
   priceBill(input).lines.filter((l) => l.kind === "charge" && l.rate !== null);
 
-/** Timesheet lines with the typed rate per total line; the no-person line is rebuilt through `totalLine`. */
-function timesheetLines(input: PricingInput, rates: Map<number | null, number>): BillLine[] {
+/** The typed invoice line number of every time record; records from different total lines can't share one. */
+function lineNumbers(input: PricingInput, get: (k: string) => string): Record<number, number> {
+  const lineNo: Record<number, number> = {};
+  const owner = new Map<number, number | null>();
+  for (const r of timeRows(input)) {
+    const raw = get(lineKey(r.key)).trim();
+    if (!/^\d{1,6}$/.test(raw)) throw new FinalizeInputError("line");
+    const n = Number(raw);
+    if (owner.has(n) && owner.get(n) !== r.group) throw new FinalizeInputError("group");
+    owner.set(n, r.group);
+    lineNo[r.key] = n;
+  }
+  return lineNo;
+}
+
+/** Timesheet lines with the typed line numbers and the typed rate per total line; the shared line is rebuilt through `totalLine`. */
+function timesheetLines(input: PricingInput, lineNo: Record<number, number>, rates: Map<number | null, number>): BillLine[] {
   const overrides: Record<number, number> = {};
   for (const [p, r] of rates) if (p !== null) overrides[p] = r;
   const none = rates.get(null);
-  return priceBill({ ...input, overrides }).lines.map((l) =>
+  return priceBill({ ...input, lineNo, overrides }).lines.map((l) =>
     none !== undefined && l.kind === "charge" && l.rate !== null && l.personid === null ? totalLine(l.hours!, none) : l);
 }
 
@@ -130,7 +172,8 @@ function typedLines(base: FinalizeBase, get: (k: string) => string): BillLine[] 
     return c;
   };
   if (base.billType === "timesheet") {
-    return timesheetLines(base.input, new Map(timesheetTotals(base.input).map((l) => [l.personid, rate(rateKey(l.personid))])));
+    const rates = new Map(timesheetTotals(base.input).map((l) => [l.personid, rate(rateKey(l.personid))]));
+    return timesheetLines(base.input, lineNumbers(base.input, get), rates);
   }
   const groups: Group[] = [];
   base.model.groups.forEach((_, i) => {
@@ -165,7 +208,11 @@ function typedLines(base: FinalizeBase, get: (k: string) => string): BillLine[] 
 export function initialValues(base: FinalizeBase, prior: Map<number | null, number>): Record<string, string> {
   const v: Record<string, string> = {};
   if (base.billType === "timesheet") {
-    for (const l of timesheetTotals(base.input)) v[rateKey(l.personid)] = centsText(prior.get(l.personid) ?? l.rate!);
+    for (const l of timesheetTotals(base.input)) {
+      const stored = l.personid === null ? priorShared(base.input, prior) : prior.get(l.personid);
+      v[rateKey(l.personid)] = centsText(stored ?? l.rate!);
+    }
+    timeRows(base.input).forEach((r, i) => { v[lineKey(r.key)] = String(i + 1); });
     return v;
   }
   base.model.groups.forEach((g, i) => {

@@ -100,7 +100,7 @@ export async function seedE2eUser(
     status = "created";
   }
 
-  const { error } = await admin.from("profiles").upsert({ id, email, role: "staff", personid }, { onConflict: "id" });
+  const { error } = await admin.from("profiles").upsert({ id, email, role: "staff", personid, financeaccess: true }, { onConflict: "id" });
   if (error) throw new Error(`${email}: profiles upsert failed: ${error.message}`);
   return { id, status };
 }

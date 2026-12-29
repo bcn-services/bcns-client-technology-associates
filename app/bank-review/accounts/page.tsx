@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { firmToday } from "@/lib/cases/presets";
@@ -13,7 +13,7 @@ const count = (v: string) => (/^\d{1,9}$/.test(v) ? Number(v) : null);
 
 /** Clearing view by bank account: mark an account's uncleared expenses and funds as cleared by the bank. */
 export default async function ClearingPage({ searchParams }: { searchParams: Params }) {
-  await requireSession();
+  await requireFinance();
   const account = first(searchParams.account).trim();
   const clearError = first(searchParams.clearerror);
   const cleared = count(first(searchParams.cleared));

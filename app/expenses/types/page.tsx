@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { expTypeErrorMessage, listAllTypes } from "@/lib/expenses/types";
@@ -11,7 +11,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /** Expense types admin. Staff see a notice and no controls. */
 export default async function ExpenseTypesPage({ searchParams }: { searchParams: Params }) {
-  const session = await requireSession();
+  const session = await requireFinance();
   if (session.role !== "admin") {
     return (
       <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">

@@ -98,7 +98,7 @@ test("reload mid-run keeps ticking from the stored start and Start is refused; S
   assert.equal(JSON.parse(await getKey()).startedAt <= Date.now() - 40 * MIN, true, "refused Start must not overwrite the key");
 
   await page.getByRole("button", { name: "Stop" }).click();
-  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.625");
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.67");
   assert.equal(await page.getByLabel(/case/i).inputValue(), String(CASE));
   assert.equal(await page.getByLabel(/description/i).inputValue(), "Timed work");
   assert.match(await page.getByLabel("Date").inputValue(), /^\d{4}-\d{2}-\d{2}$/);
@@ -109,7 +109,7 @@ test("reload mid-run keeps ticking from the stored start and Start is refused; S
   await page.getByText(/entry added/i).waitFor();
   await page.waitForFunction((k) => localStorage.getItem(k) === null, KEY);
   const rows = await newRows();
-  assert.deepEqual(rows.map((r) => [r.actcaseid, Number(r.acthrs), r.actwho, r.actdescription]), [[CASE, 0.625, PERSON, "Timed work"]]);
+  assert.deepEqual(rows.map((r) => [r.actcaseid, Number(r.acthrs), r.actwho, r.actdescription]), [[CASE, 0.67, PERSON, "Timed work"]]);
   assert.equal(await page.getByRole("timer").count(), 0, "timer panel goes idle after the add (no stale Discard)");
   assert.equal(await page.getByRole("button", { name: "Discard" }).count(), 0);
   assert.equal(await page.getByLabel(/hours/i).inputValue(), "", "form resets after the add");
@@ -136,7 +136,7 @@ test("a refused submit (?error=) keeps the stopped timer's key and inserts nothi
   await seed(40, { stoppedAt: Date.now() });
   await page.reload();
   await page.getByRole("button", { name: "Discard" }).waitFor();
-  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.625");
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.67");
   await page.getByLabel(/hours/i).evaluate((el) => { el.removeAttribute("max"); el.value = "25"; });
   await addEntry().click();
   await page.waitForURL(/error=/);
@@ -154,11 +154,106 @@ test("Discard clears the key, empties Hours, and inserts nothing on any case", {
   await seed(40);
   await page.reload();
   await page.getByRole("button", { name: "Stop" }).click();
-  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.625");
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.67");
   await page.getByRole("button", { name: "Discard" }).click();
   await page.waitForTimeout(2000); // give a stray submit time to land
   assert.equal(await getKey(), null);
   assert.equal(await page.getByLabel(/hours/i).inputValue(), "");
   assert.equal(await page.getByText(/entry added/i).count(), 0);
   assert.deepEqual((await newRows()).map((r) => r.actid), before, "Discard must not insert");
+});
+
+test("Stop keeps a description already in the form; a timer note still wins", { skip }, async () => {
+  for (const [note, want] of [["", "Typed first"], ["From the note", "From the note"]]) {
+    await page.goto("/time");
+    await page.evaluate((k) => localStorage.removeItem(k), KEY);
+    await page.reload();
+    await page.getByLabel(/case/i).fill(String(CASE));
+    await page.getByLabel(/description/i).fill("Typed first");
+    await page.getByRole("button", { name: "Start timer" }).click();
+    await page.getByRole("timer").waitFor();
+    if (note) await page.getByLabel(/timer note/i).fill(note);
+    await page.getByRole("button", { name: "Stop" }).click();
+    assert.equal(await page.getByLabel(/description/i).inputValue(), want);
+  }
+  await page.evaluate((k) => localStorage.removeItem(k), KEY);
+});
+
+const startFresh = async () => {
+  await page.goto("/time");
+  await page.evaluate((k) => localStorage.removeItem(k), KEY);
+  await page.reload();
+  await page.getByLabel(/case/i).fill(String(CASE));
+};
+const start = async () => { await page.getByRole("button", { name: "Start timer" }).click(); await page.getByRole("timer").waitFor(); };
+const stop = async () => { await page.getByRole("button", { name: "Stop" }).click(); await page.getByRole("button", { name: "Discard" }).waitFor(); };
+const desc = () => page.locator("#t-description");
+
+test("Stop keeps picked, mid-run and multi-line descriptions; an erased note counts as no note", { skip }, async () => {
+  await startFresh();
+  await page.locator("#t-common").selectOption("inspection");
+  await start();
+  await stop();
+  assert.equal(await desc().inputValue(), "inspection", "picked from Common items before Start");
+
+  await startFresh();
+  await start();
+  await desc().fill("line one\nline two");
+  await page.locator("#t-common").selectOption("analysis");
+  await page.getByLabel(/timer note/i).fill("temp");
+  await page.getByLabel(/timer note/i).fill("");
+  await stop();
+  assert.equal(await desc().inputValue(), "line one\nline two; analysis");
+});
+
+test("a note picked from the timer's Common items wins over the form's description", { skip }, async () => {
+  await startFresh();
+  await desc().fill("Typed first");
+  await start();
+  await page.locator("#timer-common").selectOption("simulation");
+  await stop();
+  assert.equal(await desc().inputValue(), "simulation");
+});
+
+test("kept description: Add entry saves it and resets the form; Discard clears it; reload refills hours", { skip }, async () => {
+  await cleanupRows();
+  await startFresh();
+  await seed(40, { description: "" });
+  await page.reload();
+  await page.getByRole("timer").waitFor();
+  await page.getByLabel(/case/i).fill(String(CASE));
+  await desc().fill("Kept by Stop");
+  await stop();
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.67");
+  assert.equal(await desc().inputValue(), "Kept by Stop");
+  await addEntry().click();
+  await page.getByText(/entry added/i).waitFor();
+  await page.waitForFunction((k) => localStorage.getItem(k) === null, KEY);
+  assert.deepEqual((await newRows()).map((r) => [r.actcaseid, Number(r.acthrs), r.actdescription]), [[CASE, 0.67, "Kept by Stop"]]);
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "");
+  assert.equal(await desc().inputValue(), "");
+
+  await startFresh();
+  await seed(40, { description: "" });
+  await page.reload();
+  await desc().fill("Thrown away");
+  await stop();
+  await page.reload();
+  await page.getByRole("button", { name: "Discard" }).waitFor();
+  await page.waitForFunction(() => document.getElementById("t-hours")?.value === "0.67");
+  assert.equal(await page.getByLabel(/case/i).inputValue(), String(CASE));
+  await desc().fill("Thrown away");
+  await page.getByRole("button", { name: "Discard" }).click();
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "");
+  assert.equal(await desc().inputValue(), "");
+  assert.equal(await getKey(), null);
+});
+
+test("reload of a stopped timer keeps a ?description= already in the form when there is no note", { skip }, async () => {
+  await page.goto("/time");
+  await seed(40, { description: "", stoppedAt: Date.now() });
+  await page.goto("/time?description=Echoed");
+  await page.waitForFunction(() => document.getElementById("t-hours")?.value === "0.67");
+  assert.equal(await desc().inputValue(), "Echoed");
+  await page.evaluate((k) => localStorage.removeItem(k), KEY);
 });

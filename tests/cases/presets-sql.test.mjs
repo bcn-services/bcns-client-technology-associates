@@ -180,7 +180,7 @@ live("waiting for: same rows, same order as legacy qryWaitingFor", async () => {
 
 for (const term of ["smith", "0% s", "e_x", "SMITH"]) {
   live(`other experts "${term}": same rows as legacy OtherExpertsSearch (literal wildcards)`, async () => {
-    const want = sql(`select otherexperts, caseid from tblcase where otherexperts ilike '%' || ${literal(term.replace(/[\\%_]/g, "\\$&"))} || '%' order by caseid`);
+    const want = sql(`select otherexperts, caseid from tblcase where otherexperts ilike '%' || ${literal(term.replace(/[\\%_]/g, "\\$&"))} || '%' order by caseid desc`); // newest first (Dec 28 ticket)
     assert.ok(want.length > 0, "seed exercises the term");
     assert.deepEqual(rowsOf(await otherExperts(pgDb, term)).map((r) => [cell(r.otherexperts), cell(r.caseid)]), want);
   });

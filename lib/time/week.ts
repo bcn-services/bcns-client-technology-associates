@@ -58,8 +58,8 @@ export async function listWeek(db: Db, personId: number, monday: string): Promis
 
 /** Hours → integer thousandths, so sums never drift (numeric(9,3) has exactly 3 decimals). */
 export const thousandths = (h: number | string) => Math.round(Number(h) * 1000);
-/** Integer thousandths → "2.125". */
-export const fmtHours = (t: number) => (t / 1000).toFixed(3);
+/** Integer thousandths → "2.50"; a third decimal only when the value has one ("2.125", an older entry). */
+export const fmtHours = (t: number) => (t / 1000).toFixed(t % 10 === 0 ? 2 : 3);
 
 export const isBilled = (r: { actbilled: boolean; actbillid: number | null }) => r.actbilled || r.actbillid != null;
 

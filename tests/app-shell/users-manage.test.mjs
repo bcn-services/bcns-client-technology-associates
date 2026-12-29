@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deactivateUser, setUserRole, setBillingPerson, onlyForbidden } from "../../lib/auth/users.ts";
+import { deactivateUser, setUserRole, setBillingPerson, setFinanceAccess, onlyForbidden } from "../../lib/auth/users.ts";
 
 /**
  * Fake db. `countErrorAt` = set of admin-count call numbers that error; `afterDelete` /
@@ -238,7 +238,7 @@ test("qa: self-deactivation refused before any DB read", async () => {
 
 test("qa: every item-6 server action calls requireSession('admin') as its first statement", () => {
   const src = readFileSync(new URL("../../app/(auth)/users/actions.ts", import.meta.url), "utf8");
-  for (const name of ["setRoleAction", "setBillingPersonAction", "deactivateAction"]) {
+  for (const name of ["setRoleAction", "setBillingPersonAction", "setFinanceAccessAction", "deactivateAction"]) {
     const body = src.split(`export async function ${name}(`)[1]?.split("\n}")[0] ?? "";
     const first = body.split("{").slice(1).join("{").trim().split("\n")[0];
     // Forbidden → clean refusal; the check itself is still the first statement.
@@ -319,4 +319,22 @@ test("fix7: /users page degrades to an empty billing list instead of throwing", 
   const src = readFileSync(new URL("../../app/(auth)/users/page.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(src, /throw new Error\(`tblbillingnames/);
   assert.match(src, /billingError \? \[\]/);
+});
+
+test("finance access: written for a staff row (conditional on the role read), refused for an admin", async () => {
+  const { db, tables, calls } = fakeDb([{ id: "a", role: "admin", email: "a@x" }, { id: "s", role: "staff", email: "s@x", financeaccess: false }]);
+  assert.deepEqual(await setFinanceAccess(db, "s", true), { ok: true, message: "s@x can now see income and expenses." });
+  assert.equal(tables.profiles[1].financeaccess, true);
+  assert.equal((await setFinanceAccess(db, "s", false)).ok, true);
+  assert.equal(tables.profiles[1].financeaccess, false);
+  const admin = await setFinanceAccess(db, "a", false);
+  assert.match(admin.error, /Admins can always/);
+  assert.equal(calls.updates, 2);
+});
+
+test("finance access: a role that changes meanwhile is not overwritten", async () => {
+  const { db, tables } = fakeDb([{ id: "s", role: "staff", email: "s@x", financeaccess: false }], { beforeMutate: (t) => (t.profiles[0].role = "admin") });
+  const r = await setFinanceAccess(db, "s", true);
+  assert.match(r.error, /changed meanwhile/);
+  assert.equal(tables.profiles[0].financeaccess, false);
 });

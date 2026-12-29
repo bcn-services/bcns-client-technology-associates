@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { firmToday } from "@/lib/cases/presets";
@@ -14,7 +14,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /** Record funds received. `?case=` prefills the case; a refusal comes back as `?error=<code>&<fields>`. */
 export default async function NewFundsPage({ searchParams }: { searchParams: Params }) {
-  await requireSession();
+  await requireFinance();
   const error = first(searchParams.error);
   const caseId = /^\d{1,9}$/.test(first(searchParams.case)) ? Number(first(searchParams.case)) : 0;
   // Attorney (source column)/Description start from the case's attorney and title (only on a fresh form; an error echo keeps what was typed).

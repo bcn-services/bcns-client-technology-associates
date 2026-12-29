@@ -37,7 +37,7 @@ const orMatch = (row, part) => {
   if (!m) throw new Error(`fake: cannot parse or() element ${part}`);
   const [, col, op, rawIn] = m;
   const quoted = rawIn.startsWith('"') && rawIn.endsWith('"');
-  const raw = quoted ? rawIn.slice(1, -1).replace(/\\"/g, '"') : rawIn;
+  const raw = quoted ? rawIn.slice(1, -1).replace(/\\(.)/g, "$1") : rawIn;
   const v = row[col] ?? null;
   if (op === "is") return raw === "null" ? v === null : String(v) === raw;
   if (op === "eq") return String(v) === raw;

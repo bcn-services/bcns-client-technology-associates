@@ -78,7 +78,7 @@ const world = (o = {}, hook) => fakeDb({
   tblbills: [bill(o.bill)],
   tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casestartdate: "2026-01-10", billingalert: o.alert ?? false, billingcc: null }],
   tblactivity: o.activity ?? [act(21, "2026-08-10", "2.000", 1), act(22, "2026-08-11", "1.500", 2)],
-  tblbillingnames: [{ personid: 1, initials: "KJS", billingfactor: "1.000" }, { personid: 2, initials: "JON", billingfactor: "0.750" }],
+  tblbillingnames: [{ personid: 1, initials: "KJS", billingfactor: "1.000", billseparately: true }, { personid: 2, initials: "JON", billingfactor: "0.750", billseparately: true }],
   tblfundsrcvd: o.funds ?? [],
   tblbilllines: o.lines ?? [],
 }, hook);
@@ -90,6 +90,7 @@ const NOW = new Date("2026-09-28T16:00:00Z");
 async function post(db, fields, { role = "admin", id = B, fingerprint } = {}) {
   const f = new FormData();
   f.set("fingerprint", fingerprint ?? (await loadFinalize(db, id)).fingerprint);
+  for (const a of db.tables.tblactivity) f.set(`line.${a.actid}`, String(a.actid));
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
   const urls = [];
   await assert.rejects(runFinalize(id, f, {
@@ -108,7 +109,7 @@ const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " 
 test("done-when 1: KJS rate changed to 399.00 → KJS total line carries 399.00, JON keeps default 326.25; hours/balance/finalizedat saved", async () => {
   const db = world();
   const d = await loadFinalize(db, B);
-  assert.deepEqual(initialValues(d.base, new Map(d.prior)), { "rate.1": "435.00", "rate.2": "326.25" });
+  assert.deepEqual(initialValues(d.base, new Map(d.prior)), { "rate.1": "435.00", "rate.2": "326.25", "line.21": "1", "line.22": "2" });
   assert.equal(await post(db, { "rate.1": "399.00", "rate.2": "326.25" }), `/bills/${B}?saved=1`);
   const totals = lines(db).filter((l) => l.personid !== null).map((l) => [l.personid, l.rate, l.hours, l.amount, l.description]);
   assert.deepEqual(totals, [[1, "399.00", "2.000", "798.00", "2 hrs x $399/hr"], [2, "326.25", "1.500", "489.00", "1.5 hrs x $326.25/hr"]]);
@@ -217,7 +218,7 @@ test("done-when 3: a finalized bill loads its STORED lines (no re-pricing) even 
   const d = await loadFinalize(db, B);
   assert.equal(d.base, null);
   const html = text(renderToStaticMarkup(React.createElement(LinesTable, { lines: d.stored, testid: "t" })));
-  assert.match(html, /2 hrs x \$399\/hr \$798\.00 1\.5 hrs x \$326\.25\/hr \$489\.00 Total hours 3\.50 · Balance \$1,287\.00/);
+  assert.match(html, /2 hrs x \$399\/hr \$798\.00 .*1\.5 hrs x \$326\.25\/hr \$489\.00 Total hours 3\.50 · Balance \$1,287\.00/);
   await assert.rejects(updateBill(db, B, {
     billdate: "2026-09-01", billtype: "timesheet", billbalance: "1.00", billestimate: false, billcomments: null, billfilename: null,
   }), (e) => e.code === "locked");
@@ -234,7 +235,8 @@ test("revision: Finalize pre-fills from the superseded bill's STORED rates / est
   });
   db.tables.tblbills.push(bill({ billfinalizedat: "2026-09-02T12:00:00Z", billnotice: "Cancelled" }));
   const d = await loadFinalize(db, 801);
-  assert.deepEqual(initialValues(d.base, new Map(d.prior)), { "rate.1": "250.00" });
+  assert.deepEqual(initialValues(d.base, new Map(d.prior)), { "rate.1": "250.00", "line.21": "1" });
+  assert.equal(d.supersededBalance, 50_000);
 
   const dep = world({
     bill: { billid: 801, supersedesbillid: B, billtype: "depo" },

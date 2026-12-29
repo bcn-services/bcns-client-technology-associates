@@ -19,6 +19,7 @@ test.describe('Receptionist logs an inquiry → engineer converts it to a case w
     // tblcase.caseatty / caseclient are NOT NULL — convert picks the fixture attorney (Pat Example) and client (Sam Sample).
     await page.getByLabel('Case attorney').selectOption('1');
     await page.getByLabel('Case client').selectOption('1');
+    await page.getByLabel('Case branch').selectOption('Stratford');
     await page.getByRole('button', { name: /convert to case/i }).click();
 
     await expect(page).toHaveURL(/\/cases\/\d+$/);

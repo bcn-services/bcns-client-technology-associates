@@ -81,7 +81,7 @@ const world = (o = {}) => fakeDb({
     act(22, "2026-08-11", "1.500", 2, "Drafted sample memo"),
     act(23, "2026-08-12", "0.250", 1, "Call with fixture counsel"),
   ],
-  tblbillingnames: [{ personid: 1, initials: "AAA", billingfactor: "1.000" }, { personid: 2, initials: "BBB", billingfactor: "0.750" }],
+  tblbillingnames: [{ personid: 1, initials: "AAA", billingfactor: "1.000", billseparately: true }, { personid: 2, initials: "BBB", billingfactor: "0.750", billseparately: true }],
   tblfundsrcvd: o.funds ?? [{ fndsid: 7, fndscaseid: CASE, fndsdate: "2026-08-02", fndstype: "Check", fndspmt: "150.40", fndsbillid: null }],
   tblbilllines: o.lines ?? [],
 });
@@ -95,6 +95,7 @@ async function finalize(db, { afterFinalize, id = B } = {}) {
   const f = new FormData();
   f.set("fingerprint", d.fingerprint);
   f.set("rate.1", "399.00"); f.set("rate.2", "326.25");
+  for (const a of db.tables.tblactivity) f.set(`line.${a.actid}`, String(a.actid));
   const urls = [];
   await assert.rejects(runFinalize(id, f, {
     session: () => requireSession("admin", sessionClient("admin")), db: () => db, now: () => new Date("2026-09-28T16:00:00Z"),

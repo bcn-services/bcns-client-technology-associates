@@ -70,6 +70,8 @@ before(async () => {
   ok(await db.from("tblcase").insert({ ...src, caseid: CASE, casestartdate: "2026-01-10", billingalert: true }));
   adminId = (await seedE2eUser(db, ADMIN_EMAIL, ADMIN_PASSWORD)).id;
   ok(await db.from("profiles").update({ role: "admin" }).eq("id", adminId));
+  // This suite pins one total per person, so both are billed separately while it runs.
+  ok(await db.from("tblbillingnames").update({ billseparately: true }).in("personid", [1, 2]));
   browser = await chromium.launch();
   staff = await signIn(EMAIL, process.env.E2E_PASSWORD ?? "password");
   admin = await signIn(ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -78,6 +80,7 @@ after(async () => {
   await browser?.close();
   if (!db) return;
   await cleanup();
+  ok(await db.from("tblbillingnames").update({ billseparately: false }).in("personid", [1, 2]));
   if (adminId) { await db.from("profiles").delete().eq("id", adminId); await db.auth.admin.deleteUser(adminId); }
 });
 

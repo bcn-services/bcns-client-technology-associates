@@ -82,17 +82,17 @@ async function post(db, f, role = "admin") {
 const newBills = (db) => db.tables.tblbills.filter((b) => b.billid >= 880000);
 const find = (db, id) => db.tables.tblactivity.find((r) => r.actid === id);
 
-test("done-when 1: timesheet 1.500 + 0.500, balance 450.00 → bill hours 2.000 / 1st / 'Bill991100 Marlowe 2026 09 12-0', both rows claimed, unbilled 0.000", async () => {
+test("done-when 1: timesheet 1.500 + 0.500, balance 450.00 → bill hours 2.00 / 1st / 'Bill991100 Marlowe 2026 09 12-0', both rows claimed, unbilled 0.00", async () => {
   const db = world([act(11, "1.500"), act(12, "0.500")]);
   assert.deepEqual(await post(db, form({}, [11, 12])), ["/bills/880000"]);
   const b = newBills(db);
   assert.equal(b.length, 1);
-  assert.equal(b[0].billhours, "2.000");
+  assert.equal(b[0].billhours, "2.00");
   assert.equal(b[0].billnotice, "1st");
   assert.equal(b[0].billfilename, "Bill991100 Marlowe 2026 09 12-0");
   assert.equal(b[0].billtype, "timesheet");
   assert.deepEqual([find(db, 11), find(db, 12)].map((r) => [r.actbilled, r.actbillid]), [[true, 880000], [true, 880000]]);
-  assert.equal(unbilledHours(await listCaseTime(db, CASE)), "0.000");
+  assert.equal(unbilledHours(await listCaseTime(db, CASE)), "0.00");
 });
 
 test("done-when 2: retainer with nothing checked → billhours 0 and no tblactivity statement at all", async () => {
@@ -144,13 +144,13 @@ test("only checked rows are updated: unchecked unbilled row on the same case sta
   const db = world([act(11, "1.500"), act(12, "0.500"), act(13, "3.000")]);
   await post(db, form({}, [11, 12]));
   assert.deepEqual(find(db, 13), act(13, "3.000"));
-  assert.equal(unbilledHours(await listCaseTime(db, CASE)), "3.000");
+  assert.equal(unbilledHours(await listCaseTime(db, CASE)), "3.00");
 });
 
-test("forged hours/total/billhours form fields are ignored: billhours = checked rows' sum 1.500", async () => {
+test("forged hours/total/billhours form fields are ignored: billhours = checked rows' sum 1.50", async () => {
   const db = world([act(11, "1.500")]);
   await post(db, form({ billhours: "99.000", hours: "99", total: "99", unbilled: "99" }, [11]));
-  assert.equal(newBills(db)[0].billhours, "1.500");
+  assert.equal(newBills(db)[0].billhours, "1.50");
 });
 
 test("filename n: same case other date + other case same date → -0", async () => {

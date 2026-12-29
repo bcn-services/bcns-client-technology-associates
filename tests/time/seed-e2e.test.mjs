@@ -35,7 +35,7 @@ for (const [path, existing] of [["created", false], ["existing", true]]) {
     const id = existing ? STAFF.existingId : STAFF.createdId;
     const r = await seedStaffE2e(admin, STAFF.email, "pw");
     assert.deepEqual(r, { id, status: path });
-    assert.deepEqual(writes, [{ table: "profiles", op: "upsert", payload: { id, email: STAFF.email, role: "staff", personid: STAFF_PERSONID }, opts: { onConflict: "id" } }]);
+    assert.deepEqual(writes, [{ table: "profiles", op: "upsert", payload: { id, email: STAFF.email, role: "staff", personid: STAFF_PERSONID, financeaccess: true }, opts: { onConflict: "id" } }]);
   });
 }
 
@@ -45,6 +45,6 @@ for (const [path, existing] of [["created", false], ["existing", true]]) {
     const { admin, writes } = fakeAdmin({ existing, ...PLAIN });
     const id = existing ? PLAIN.existingId : PLAIN.createdId;
     await seedE2eUser(admin, PLAIN.email, "pw");
-    assert.deepEqual(writes, [{ table: "profiles", op: "upsert", payload: { id, email: PLAIN.email, role: "staff", personid: null }, opts: { onConflict: "id" } }]);
+    assert.deepEqual(writes, [{ table: "profiles", op: "upsert", payload: { id, email: PLAIN.email, role: "staff", personid: null, financeaccess: true }, opts: { onConflict: "id" } }]);
   });
 }

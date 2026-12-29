@@ -105,7 +105,7 @@ test("click Revise: redirect to /bills/<B′>, B′ copies B, rows moved, other 
   assert.deepEqual(await actBill([a1, a2, a3]), [B2, B2, other]);
   assert.deepEqual(await bill(B), { ...beforeB, billnotice: "Cancelled" });
   assert.equal(unbilledHours(await listCaseTime(db, CASE)), unbilledBefore);
-  assert.equal(unbilledBefore, "0.750");
+  assert.equal(unbilledBefore, "0.75");
 
   assert.equal(await field(admin, "Status"), "1st");
   const revises = admin.getByRole("link", { name: `Revises #${B}` });

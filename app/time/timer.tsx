@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { appendItem } from "@/lib/time/append";
+import { CommonItems } from "./common-items";
 import { TIMER_EVENT, TIMER_KEY, elapsedMs, fillFor, formatElapsed, parseTimer, startTimer, stopTimer, type Fill, type TimerState } from "@/lib/time/timer";
 
 // Reuses the EntryForm's own fields (ids from entry-form.tsx); the timer renders no Case/Hours control.
 const FIELD_IDS: Record<keyof Fill, string> = { case: "t-case", date: "t-date", hours: "t-hours", description: "t-description" };
 const field = (k: keyof Fill) => document.getElementById(FIELD_IDS[k]) as HTMLInputElement | HTMLTextAreaElement | null;
 const fillForm = (f: Partial<Fill>) => (Object.keys(f) as (keyof Fill)[]).forEach((k) => { const el = field(k); if (el) el.value = f[k] ?? ""; });
+/** Fill from a stopped timer. A timer without a note keeps the description already in the form. */
+const fillStopped = (s: TimerState) => { const f = fillFor(s); fillForm({ ...f, description: f.description || field("description")?.value || "" }); };
 
 const changed = () => window.dispatchEvent(new Event(TIMER_EVENT)); // tells the header indicator in this tab
 const store = {
@@ -18,7 +22,7 @@ const store = {
 const btn = "rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-50";
 
 /** Presentational half, exported so the server-rendered markup of every state can be unit-tested. */
-export function TimerView({ timer, now, message, onStart, onStop, onDiscard, onNote }: {
+export function TimerView({ timer, now, message, onStart, onStop, onDiscard, onNote, items = [] }: {
   timer: TimerState | null;
   now: number;
   message?: string;
@@ -26,6 +30,7 @@ export function TimerView({ timer, now, message, onStart, onStop, onDiscard, onN
   onStop?: () => void;
   onDiscard?: () => void;
   onNote?: (v: string) => void;
+  items?: string[];
 }) {
   return (
     <section className="flex max-w-xl flex-wrap items-center gap-3 rounded border border-slate-200 p-3 text-sm">
@@ -39,10 +44,13 @@ export function TimerView({ timer, now, message, onStart, onStop, onDiscard, onN
             <button type="button" onClick={onDiscard} className={btn}>Discard</button>
           )}
           {timer.stoppedAt === undefined && (
-            <label className="flex items-center gap-2">
+            <label className="flex w-full items-center gap-2">
               Timer note
               <input value={timer.description} onChange={(e) => onNote?.(e.target.value)} className="rounded border border-slate-300 px-2 py-1" />
             </label>
+          )}
+          {timer.stoppedAt === undefined && (
+            <CommonItems id="timer-common" items={items} onPick={(item) => onNote?.(appendItem(timer.description, item))} />
           )}
         </>
       )}
@@ -55,7 +63,7 @@ export function TimerView({ timer, now, message, onStart, onStop, onDiscard, onN
  * Start/stop timer above the /time entry form. `clearOnAdded` (the ?added=1 render) drops a stopped
  * timer's key — its entry was just inserted. A still-running timer survives an unrelated manual add.
  */
-export function Timer({ now = Date.now, clearOnAdded = false }: { now?: () => number; clearOnAdded?: boolean }) {
+export function Timer({ now = Date.now, clearOnAdded = false, items }: { now?: () => number; clearOnAdded?: boolean; items?: string[] }) {
   const [timer, setTimer] = useState<TimerState | null>(null);
   const [tick, setTick] = useState(0);
   const [message, setMessage] = useState("");
@@ -66,7 +74,7 @@ export function Timer({ now = Date.now, clearOnAdded = false }: { now?: () => nu
     setTimer(s);
     setTick(now());
     // Reload after Stop: re-fill the server-rendered form, unless it already echoes typed values (?error=).
-    if (s?.stoppedAt !== undefined && !field("hours")?.value) fillForm(fillFor(s));
+    if (s?.stoppedAt !== undefined && !field("hours")?.value) fillStopped(s);
   }, [clearOnAdded, now]);
 
   const running = !!timer && timer.stoppedAt === undefined;
@@ -80,6 +88,7 @@ export function Timer({ now = Date.now, clearOnAdded = false }: { now?: () => nu
 
   return (
     <TimerView
+      items={items}
       timer={timer}
       now={tick}
       message={message}
@@ -92,7 +101,7 @@ export function Timer({ now = Date.now, clearOnAdded = false }: { now?: () => nu
         if (!timer) return;
         const s = stopTimer(timer, now());
         save(s);
-        fillForm(fillFor(s));
+        fillStopped(s);
         setMessage("");
       }}
       onDiscard={() => {

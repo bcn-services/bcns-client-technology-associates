@@ -84,7 +84,7 @@ const world = (o = {}, hook) => fakeDb({
   tblbills: [bill(o.bill), ...(o.bills ?? [])],
   tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casestartdate: "2026-01-10", billingalert: false, billingcc: null, caseatty: null }],
   tblactivity: o.activity ?? [act(31, "2026-08-10", "2.000", 1), act(32, "2026-08-11", "1.500", 2)],
-  tblbillingnames: [{ personid: 1, initials: "KJS", billingfactor: "1.000" }, { personid: 2, initials: "JON", billingfactor: "0.750" }],
+  tblbillingnames: [{ personid: 1, initials: "KJS", billingfactor: "1.000", billseparately: true }, { personid: 2, initials: "JON", billingfactor: "0.750", billseparately: true }],
   tblfundsrcvd: [],
   tblbilllines: o.lines ?? [],
 }, hook);
@@ -103,6 +103,7 @@ const deps = (db, urls) => ({
 async function post(db, fields, { id = B, fingerprint } = {}) {
   const f = new FormData();
   f.set("fingerprint", fingerprint ?? (await loadFinalize(db, id)).fingerprint);
+  for (const a of db.tables.tblactivity) f.set(`line.${a.actid}`, String(a.actid));
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
   const urls = [];
   await assert.rejects(runFinalize(id, f, deps(db, urls)), /NEXT_REDIRECT/);
@@ -231,7 +232,7 @@ test("broken bill: page flags it; Revise rebuilds it — B′ prices from defaul
   assert.equal(getB(db).billnotice, "Cancelled");
 
   const d2 = await loadFinalize(db, B2);
-  assert.deepEqual(initialValues(d2.base, new Map(d2.prior)), { "rate.1": "435.00", "rate.2": "326.25" });
+  assert.deepEqual(initialValues(d2.base, new Map(d2.prior)), { "rate.1": "435.00", "rate.2": "326.25", "line.31": "1", "line.32": "2" });
   assert.equal(await post(db, FORM, { id: B2 }), `/bills/${B2}?saved=1`);
   assert.equal((await loadFinalize(db, B2)).broken, false);
   assert.deepEqual([getB(db, B2).billbalance, lines(db, B2).length], ["1287.00", 4]);
@@ -258,8 +259,9 @@ test("edit race: a finalize lands between the edit's lock read and its update �
 test("caps: rate 99,999,999.99 fits, 100,000,000.00 → too-large before any write; group hours / bill hours past numeric(9,3) → too-large", async () => {
   const ts = { billType: "timesheet", input: { billType: "timesheet", billDate: "2026-09-01", caseStartDate: "2026-01-10",
     activity: [{ date: "2026-08-10", description: "w", hours: 1, personid: 1 }], factors: { 1: 1000 }, funds: [] }, model: { groups: [], flats: [] } };
-  assert.equal(finalLines(ts, () => "99999999.99").at(-1).rate, 9_999_999_999);
-  assert.throws(() => finalLines(ts, () => "100000000.00"), (e) => e.code === "too-large");
+  const typed = (rate) => (k) => (k.startsWith("line.") ? "1" : rate);
+  assert.equal(finalLines(ts, typed("99999999.99")).at(-1).rate, 9_999_999_999);
+  assert.throws(() => finalLines(ts, typed("100000000.00")), (e) => e.code === "too-large");
   assert.equal(finalizeErrorMessage("too-large"), "A rate or total is too large.");
 
   const db = world();

@@ -75,6 +75,7 @@ const ERROR_TEXT: Record<string, (label: string) => string> = {
 /** Fixed on-screen text for an `?error=` code; anything unrecognized gets the generic message, never the raw param. */
 export function errorMessage(code: string): string {
   if (code === "notfound") return "This case no longer exists.";
+  if (code === "stale") return "Someone else changed this case since you opened the sheet, so nothing was saved. The row now shows their version.";
   const [kind = "", col = ""] = code.split(":");
   const f = FIELD.get(col), text = ERROR_TEXT[kind];
   return f && text ? text(f.label) : "Save failed; nothing was changed.";
@@ -168,20 +169,30 @@ export function stamp(changes: Row, now: Date): Row {
   return STAMP_COLS.some((c) => c in changes) ? { ...changes, casestatlastupdated: now.toISOString() } : changes;
 }
 
+/** The fields that link a case to another record: saved only from a form that was unlocked (`relink` hidden input). */
+export function dropLocked(form: FormData): void {
+  if (form.get("relink") !== "1") for (const c of ["caseatty", "caseclient", "caseinquiry"]) form.delete(c);
+}
+
 /**
  * The save the server action runs: diff the submission against the values the form was
  * rendered with (not the row as it is now, so a stale form never reverts another user's
  * change), write only changed columns (plus the stamp). An unchanged form issues no update.
- * Returns what was written.
+ * `refuseStale` (the Work Status sheet, which stays open for hours) refuses instead of overwriting a field
+ * another user changed meanwhile. Returns what was written.
  */
-export async function saveCase(db: Db, id: number, form: FormData, now: Date): Promise<Row> {
+export async function saveCase(db: Db, id: number, form: FormData, now: Date, { refuseStale = false } = {}): Promise<Row> {
   const submitted = parseCaseForm(form);
-  const { data: current, error } = await db.from("tblcase").select("caseid").eq("caseid", id).maybeSingle();
+  const { data: current, error } = await db.from("tblcase").select("*").eq("caseid", id).maybeSingle();
   if (error) throw new Error(`tblcase read: ${error.message}`);
   if (!current) throw new CaseInputError(`Case ${id} not found`, "notfound");
   // ponytail: last-writer-wins per column when two users change the same field — add a version check if that bites.
-  const changes = diffCase(parseOrig(form), submitted);
+  const orig = parseOrig(form);
+  const changes = diffCase(orig, submitted);
   if (Object.keys(changes).length === 0) return changes;
+  if (refuseStale && Object.keys(changes).some((c) => norm(FIELD.get(c)!, current[c]) !== norm(FIELD.get(c)!, orig[c]))) {
+    throw new CaseInputError(`Case ${id} changed since the form opened`, "stale");
+  }
   const write = stamp(changes, now);
   const { error: upErr } = await db.from("tblcase").update(write).eq("caseid", id);
   if (upErr) throw new Error(`tblcase update: ${upErr.message}`);
@@ -245,6 +256,11 @@ export async function loadCaseRecord(db: Db, id: number) {
 }
 
 export type Option = { value: string; label: string };
+/** Lookup values, keeping a stored value that is off-list (or differs only in case) so an untouched save writes nothing. */
+export function textOptions(list: string[], cur: string): Option[] {
+  const out = list.map((o) => (cur && o.toLowerCase() === cur.toLowerCase() ? cur : o)).map((o) => ({ value: o, label: o }));
+  return cur && !out.some((o) => o.value === cur) ? [{ value: cur, label: cur }, ...out] : out;
+}
 const ci = (a: Option, b: Option) => a.label.toLowerCase().localeCompare(b.label.toLowerCase());
 
 /** Dropdown contents, read live. */
