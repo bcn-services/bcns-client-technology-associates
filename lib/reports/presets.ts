@@ -40,14 +40,26 @@ export const isRangeFor = (p: Preset, r: Range): boolean => isRange(r) && (p.eng
 /** The standalone yearly rollups are per-calendar-year reports: the year is the one the range opens in. */
 export const yearOf = (r: Range): number => Number(r.start.slice(0, 4));
 
+/** What the `/reports` form submits: two dates, or the Year (and Month, 1-12) drop-downs. */
+export type Asked = Range & { year: string; month: string };
+
 /**
- * The range a `/reports` request asks for. The two yearly rollups take `?year=`; an older `?start=&end=` link
- * still works for them, and with neither they open on the current year. Junk gives a range `isRange` refuses.
+ * The range a `/reports` request asks for. The monthly and yearly reports always cover one calendar month or
+ * year: the one picked, else the one an older `?start=&end=` link opens in, else today's. The other reports use
+ * the dates, or the period just picked when switching over from a drop-down. Junk gives a range `isRange` refuses.
  */
-export function requestedRange(p: Preset, q: Range & { year: string }, today: string): Range {
-  if (p.engine !== "matrix") return { start: q.start, end: q.end };
-  const y = q.year || (q.start || q.end ? "" : today.slice(0, 4));
-  return y ? { start: `${y}-01-01`, end: `${y}-12-31` } : { start: q.start, end: q.end };
+export function requestedRange(p: Preset, q: Asked, today: string): Range {
+  const dated = q.start !== "" || q.end !== "";
+  const whole = (y: string, m: string): Range => {
+    if (!m) return { start: `${y}-01-01`, end: `${y}-12-31` };
+    const start = `${y}-${m.padStart(2, "0")}-01`;
+    return { start, end: isDate(start) ? new Date(Date.UTC(Number(y), Number(m), 0)).toISOString().slice(0, 10) : "" };
+  };
+  if (!p.pick) return q.year && !dated ? whole(q.year, q.month) : { start: q.start, end: q.end };
+  if (!q.year && dated && !isRange(q)) return { start: q.start, end: q.end };
+  const from = q.year || !dated ? today : q.start;
+  const y = q.year || from.slice(0, 4);
+  return whole(y, p.pick === "month" ? q.month || from.slice(5, 7) : "");
 }
 
 /** The engine a row runs, paired with the parameters that engine's signature takes. */
@@ -65,6 +77,8 @@ export type Preset = Spec & {
   label: string;
   /** The period the row actually covers — a yearly rollup ignores the day-level range. */
   period: (r: Range) => string;
+  /** Covers one calendar month or year, chosen from drop-downs instead of two dates. */
+  pick?: "month" | "year";
   /** Shown under the caption when the row needs a word of explanation. */
   note?: string;
 };
@@ -82,10 +96,10 @@ const year = (r: Range) => String(yearOf(r));
 const spanOrYear = (r: Range) => (r.start === `${year(r)}-01-01` && r.end === `${year(r)}-12-31` ? year(r) : span(r));
 
 export const PRESETS: Preset[] = [
-  { key: "monthly-expense", label: "Monthly Expense Report", engine: "expenseDetail", params: (r) => ({ start: r.start, end: r.end }), period: span },
-  { key: "monthly-income", label: "Monthly Income Report", engine: "incomeDetail", params: (r) => ({ start: r.start, end: r.end }), period: span },
-  { key: "yearly-expense", label: "Yearly Expense Report", engine: "matrix", params: (r) => ({ year: yearOf(r), dimension: "exptype" }), period: year },
-  { key: "yearly-income", label: "Yearly Income Report", engine: "matrix", params: (r) => ({ year: yearOf(r), dimension: "branch" }), period: year },
+  { key: "monthly-expense", label: "Monthly Expense Report", pick: "month", engine: "expenseDetail", params: (r) => ({ start: r.start, end: r.end }), period: span },
+  { key: "monthly-income", label: "Monthly Income Report", pick: "month", engine: "incomeDetail", params: (r) => ({ start: r.start, end: r.end }), period: span },
+  { key: "yearly-expense", label: "Yearly Expense Report", pick: "year", engine: "matrix", params: (r) => ({ year: yearOf(r), dimension: "exptype" }), period: year },
+  { key: "yearly-income", label: "Yearly Income Report", pick: "year", engine: "matrix", params: (r) => ({ year: yearOf(r), dimension: "branch" }), period: year },
   { key: "pnl", label: "P&L", engine: "pnl", params: (r) => ({ start: r.start, end: r.end }), period: spanOrYear },
   {
     key: "consultant-fees",

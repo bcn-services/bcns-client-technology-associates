@@ -90,7 +90,8 @@ test("every money figure on screen is exactly what the engine returned, to two d
     const shown = texts(body).filter((t) => /^-?\d+\.\d+$/.test(t));
     assert.ok(shown.length > 0, `${p.key} showed no figures`);
     for (const t of shown) assert.match(t, /^-?\d+\.\d{2}$/, `${p.key} showed "${t}", not two decimals`);
-    const { data } = await runPreset(fakeDb(world()), p, RANGE);
+    // The monthly reports cover the month the range opens in.
+    const { data } = await runPreset(fakeDb(world()), p, p.pick === "month" ? { start: START, end: "2026-01-31" } : RANGE);
     const fromEngine = new Set();
     const collect = (v) => {
       if (typeof v === "string") { if (/^-?\d+\.\d{2}$/.test(v)) fromEngine.add(v); return; }
@@ -144,18 +145,20 @@ test("the P&L panel renders each line positionally against the engine's months a
 
 test("the detail panels render the engine's rows positionally, blanks included", async () => {
   const { expenseDetail, incomeDetail } = await import("../../lib/reports/detail.ts");
-  const eBody = panel(await render(fakeDb(world()), q("monthly-expense")));
-  const e = await expenseDetail(fakeDb(world()), RANGE);
-  assert.deepEqual(
-    tableRows(eBody, "tbody"),
-    e.rows.map((r) => [r.expdate, r.typeName, r.initials, r.expdscr ?? "", r.expreason ?? "", r.expchecknum == null ? "" : String(r.expchecknum), r.amount]),
-  );
-  const iBody = panel(await render(fakeDb(world()), q("monthly-income")));
-  const i = await incomeDetail(fakeDb(world()), RANGE);
-  assert.deepEqual(
-    tableRows(iBody, "tbody"),
-    i.rows.map((r) => [r.fndsdate, r.attorney, r.fndsdesc ?? "", r.fndscaseid == null ? "" : String(r.fndscaseid), r.fndspayee ?? "", r.fndsbranch ?? "", r.amount]),
-  );
+  for (const [month, range] of [["1", { start: START, end: "2026-01-31" }], ["6", { start: "2026-06-01", end: END }]]) {
+    const eBody = panel(await render(fakeDb(world()), { preset: "monthly-expense", year: "2026", month }));
+    const e = await expenseDetail(fakeDb(world()), range);
+    assert.deepEqual(
+      tableRows(eBody, "tbody"),
+      e.rows.map((r) => [r.expdate, r.typeName, r.initials, r.expdscr ?? "", r.expreason ?? "", r.expchecknum == null ? "" : String(r.expchecknum), r.amount]),
+    );
+    const iBody = panel(await render(fakeDb(world()), { preset: "monthly-income", year: "2026", month }));
+    const i = await incomeDetail(fakeDb(world()), range);
+    assert.deepEqual(
+      tableRows(iBody, "tbody"),
+      i.rows.map((r) => [r.fndsdate, r.attorney, r.fndsdesc ?? "", r.fndscaseid == null ? "" : String(r.fndscaseid), r.fndspayee ?? "", r.fndsbranch ?? "", r.amount]),
+    );
+  }
 });
 
 // --- structural: nothing placeholder-shaped reaches the DOM, in any panel -------------------------
