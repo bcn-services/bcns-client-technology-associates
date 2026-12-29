@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import { safeReturnTo } from "@/lib/cases/create";
 import { saveContact } from "./actions";
+import { mailtoHref } from "./mailto";
 import { SPECS, eqi, fetchAll, firmLabel, formOptions, loadAttorneyWithFirm, loadContact, type Db, type Field, type Kind, type Row } from "./contacts";
 
 const input = "rounded border border-slate-300 px-2 py-1";
@@ -69,7 +70,9 @@ function FieldInput({ f, row, options, pick, addHref }: { f: Field; row: Row | n
     </label>
   );
   // The link sits outside the <label> so its text isn't part of the field's accessible name.
-  return addHref ? <div className="grid gap-1">{field}<Link href={addHref} className="text-sm underline">Add Firm</Link></div> : field;
+  if (addHref) return <div className="grid gap-1">{field}<Link href={addHref} className="text-sm underline">Add Firm</Link></div>;
+  const mail = f.col === "attyemail" ? mailtoHref(str) : null;
+  return mail ? <div className="grid min-w-0 content-start gap-1">{field}<a href={mail} className="text-sm underline">Compose email</a></div> : field;
 }
 
 export async function ContactEditPage({ kind, idParam, flash }: { kind: Kind; idParam: string; flash: { saved?: string; error?: string; returnTo?: string; firm?: string } }) {

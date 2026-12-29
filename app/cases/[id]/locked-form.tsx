@@ -1,22 +1,30 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { SaSubmit } from "./sa-submit";
 
-/** The record opens locked; Unlock enables the fields (UI state only, not a database lock). */
+const Locked = createContext(true);
+
+/**
+ * The record is editable as it opens. Only fields that re-link the case to another record (wrapped in <Relink>)
+ * stay disabled until unlocked; a disabled field is not submitted, so the save leaves it alone. UI state only.
+ */
 export function LockedForm({ action, children }: { action: (formData: FormData) => void | Promise<void>; children: ReactNode }) {
   const [locked, setLocked] = useState(true);
   return (
     <form action={action} className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
+        <SaSubmit label="Save" />
         <button type="button" onClick={() => setLocked((l) => !l)} aria-pressed={!locked} className="rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100">
-          {locked ? "Unlock" : "Lock"}
+          {locked ? "Unlock attorney / client" : "Lock attorney / client"}
         </button>
-        {!locked && <button type="submit" className="rounded border border-slate-300 bg-slate-800 px-3 py-1 text-sm text-white hover:bg-slate-700">Save</button>}
-        {locked && <span className="text-sm text-slate-500">Locked — Unlock to edit.</span>}
+        {locked && <span className="text-sm text-slate-500">Attorney, client and inquiry are locked.</span>}
       </div>
-      <fieldset disabled={locked} className="space-y-6 disabled:opacity-90">
-        {children}
-      </fieldset>
+      <Locked.Provider value={locked}>{children}</Locked.Provider>
     </form>
   );
+}
+
+export function Relink({ children }: { children: ReactNode }) {
+  return <fieldset disabled={useContext(Locked)} className="min-w-0">{children}</fieldset>;
 }

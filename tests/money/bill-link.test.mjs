@@ -260,7 +260,7 @@ test("listBillChecks: only rows linked to the given bills; bills panel lists eac
   assert.deepEqual(checks.map((c) => [c.fndsid, c.amount]), [[1, "450.00"], [-1, "-450.00"]]);
   assert.deepEqual(await listBillChecks(fakeDb({}), []), []);
   const bills = [bill(12, "2nd"), bill(11, "Paid", { billpaiddate: "2026-08-01" })];
-  const html = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills, admin: false, checks: await listBillChecks(db, [11, 12]) }));
+  const html = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills, admin: false, financeAccess: true, checks: await listBillChecks(db, [11, 12]) }));
   const list = /<ul aria-label="Applied checks" data-testid="bill-checks"[^>]*>(.*?)<\/ul>/.exec(html)[1];
   const items = [...list.matchAll(/<li data-testid="bill-check" data-billid="(\d+)">(.*?)<\/li>/g)].map((m) => [m[1], m[2]]);
   assert.equal(items.length, 3);

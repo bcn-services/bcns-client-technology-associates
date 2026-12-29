@@ -142,8 +142,9 @@ test("runSearch OR across sources merges, orders by case #, and flags more", asy
   });
   const { spec } = advancedSpec({ title: "a", startdate: "2020-01-01", mode: "or" });
   const r = await runSearch(db, spec, 2);
-  assert.deepEqual(r.rows.map((x) => x.caseid), [1, 2]);
+  assert.deepEqual(r.rows.map((x) => x.caseid), [3, 2], "newest first; the cap keeps the highest case numbers");
   assert.equal(r.more, true);
+  for (const q of db.queries.filter((q) => !op(q, "in").length)) assert.deepEqual(op(q, "order")[0], ["order", "caseid", { ascending: false }], q.table);
   const orQ = db.queries.find((q) => q.table === "case_search" && op(q, "or").length);
   assert.equal(op(orQ, "or")[0][1], 'casetitle.ilike."%a%"');
 });

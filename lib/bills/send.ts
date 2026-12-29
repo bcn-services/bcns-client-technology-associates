@@ -19,6 +19,7 @@ import type { Session } from "@/lib/auth/session";
 import { brokenFinalize, storedLines } from "./finalize";
 import { NOTICE_STAMPS, canSendBill, canSendNotice, noticeBlockCode } from "./rules";
 import { sendErrorMessage } from "./send-messages";
+import { mailtoHref } from "@/lib/contacts/mailto";
 import { SendError, checkEmail, emailReady, parseAddresses, sendWithGuard, type EmailConfig } from "@/lib/bill-docs/send";
 import { saveNoticePdf } from "@/lib/bill-docs/notice";
 
@@ -104,6 +105,18 @@ export function noticeEmailDraft(d: SendData, noticeBccEmail: string | undefined
       + (d.bill.billnotice === "Final" ? "A copy has also been mailed via USPS.\n" : "")
       + "\nPlease contact us if there are any questions.\n\nThank you,",
   };
+}
+
+/**
+ * The same draft for the user's own mail program, or null when there is no PDF to attach to it: a cancelled
+ * (superseded) bill, broken stored lines, or neither a finalized stored PDF nor a NAS copy (`legacyFile`).
+ */
+export function billMailto(d: SendData, billCcEmail: string | undefined, legacyFile: boolean): string | null {
+  const b = d.bill;
+  const pdf = b.billpdfpath ? !!b.billfinalizedat && !d.broken : legacyFile;
+  if (!pdf || b.billnotice === "Cancelled") return null;
+  const { to, ...parts } = billEmailDraft(d, billCcEmail);
+  return mailtoHref(to, parts);
 }
 
 /** Why the bill can't be sent (canSendBill false), for the page and the action. */

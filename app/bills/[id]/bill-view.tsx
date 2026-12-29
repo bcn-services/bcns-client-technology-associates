@@ -7,13 +7,14 @@ import { fmtMoney, type BillPageData } from "@/lib/bills/edit";
 import { fmtHours, thousandths } from "@/lib/time/week";
 import { finalizeErrorMessage, finalizedOn } from "@/lib/bills/finalize-model";
 import { RecipientAlert } from "../recipient-alert";
+import { EmailBill } from "./send/email-bill";
 
 const DASH = "—";
 const show = (v: string | number | null | undefined) => (v == null || v === "" ? DASH : String(v));
 const input = "rounded border border-slate-300 px-2 py-1";
 
 /** Pure view of one bill. `action` is the bound editBill; passed only for admins, so staff get no form. */
-export function BillView({ data, admin, action, advance, close, revise, createPdf, error, saved, broken, legacyFile }: {
+export function BillView({ data, admin, action, advance, close, revise, createPdf, error, saved, broken, legacyFile, emailHref }: {
   data: BillPageData;
   admin: boolean;
   action?: (formData: FormData) => void | Promise<void>;
@@ -28,6 +29,8 @@ export function BillView({ data, admin, action, advance, close, revise, createPd
   broken?: boolean;
   /** A legacy bill (no stored PDF) whose NAS copy exists: "File name" links to /bills/[id]/pdf, which streams it. */
   legacyFile?: boolean;
+  /** lib/bills/send billMailto; admins only. The recipient alert above covers it. */
+  emailHref?: string | null;
 }) {
   const { bill: b, casetitle, activity, revisedBy } = data;
   const fields: [string, React.ReactNode][] = [
@@ -75,6 +78,7 @@ export function BillView({ data, admin, action, advance, close, revise, createPd
         <p data-testid="bill-no-pdf" className="text-sm text-slate-500">No invoice PDF yet — an admin can create it.</p>
       ))}
       {b.billsentat && <p data-testid="bill-sent" className="text-sm">{`Sent ${finalizedOn(b.billsentat)} to ${b.billsentto ?? ""}`}</p>}
+      {admin && emailHref && <EmailBill billid={b.billid} href={emailHref} />}
       {admin && canSendBill(b, !!broken) && (
         <p><Link href={`/bills/${b.billid}/send${b.billsentat ? "?again=1" : ""}`} data-testid="bill-send" className="underline text-sm">{b.billsentat ? "Email again" : "Email this bill"}</Link></p>
       )}
