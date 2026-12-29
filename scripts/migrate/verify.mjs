@@ -33,7 +33,7 @@ const NTEXT_COLS = [
   "tbl_scannedbillandcheck.long_description",
 ];
 
-// SYNC_SKIP (sync.sh sets it to tblactivity): load.mjs left those tables alone, so the export says nothing about them.
+// SYNC_SKIP (sync.sh sets it to tblactivity,tblbillingnames): load.mjs left those tables alone, so the export says nothing about them.
 let skip;
 try { skip = syncSkip(ALL_TABLES); } catch (e) { process.stderr.write(`${e.message}\n`); process.exit(2); }
 const TABLES = ALL_TABLES.filter((t) => !skip.has(t));

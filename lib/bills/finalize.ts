@@ -46,6 +46,8 @@ export type FinalizeData = {
   broken: boolean;
   /** Timesheet revision: the superseded bill's STORED rate per person ([personid, cents]). */
   prior: [number | null, number][];
+  /** A revision: what the superseded bill's saved lines add up to (cents), shown beside the new total. */
+  supersededBalance: number | null;
   warnings: PricingWarning[];
   /** A timesheet with no time rows. */
   empty: boolean;
@@ -178,6 +180,7 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
     revised,
     broken: brokenFinalize(bill, stored),
     prior,
+    supersededBalance: prevLines.length ? summarize(prevLines).balance : null,
     warnings,
     empty: base?.billType === "timesheet" && base.input.activity.length === 0,
     fingerprint,

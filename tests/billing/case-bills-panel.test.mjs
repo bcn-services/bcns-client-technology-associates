@@ -80,8 +80,8 @@ test("same-day tie: the higher billid lists first", async () => {
 test("1st + Deadbeat + Paid with tblcase.numunpaidbills = 5 → unpaid-bill-count 2; loader never reads tblcase or numunpaidbills", async () => {
   const { db, html } = await panel([bill(831, "1st", "2026-08-01"), bill(832, "Deadbeat", "2026-07-01"), bill(833, "Paid", "2026-06-01")]);
   assert.equal(testid(html, "unpaid-bill-count"), "2");
-  // tblfundsrcvd: the panel lists checks linked to each bill (money lane, fndsbillid). Never tblcase.
-  assert.deepEqual([...new Set(db.calls.map((c) => c[0]))].sort(), ["tblbills", "tblfundsrcvd"]);
+  // No finance access here, so payments (tblfundsrcvd) are not read either. Never tblcase.
+  assert.deepEqual([...new Set(db.calls.map((c) => c[0]))], ["tblbills"]);
   assert.doesNotMatch(JSON.stringify(db.calls), /numunpaidbills/);
 });
 
@@ -160,4 +160,15 @@ test("no bills → empty-state note, count 0", async () => {
   const { html } = await panel([bill(899, "1st", "2026-09-11", { billcaseid: 990899 })]);
   assert.match(text(html), /No bills on this case/);
   assert.equal(testid(html, "unpaid-bill-count"), "0");
+});
+
+test("payments read fails: no-finance staff see the bills and no payments error; finance users see the note", async () => {
+  const bills = [bill(841, "1st", "2026-08-01")];
+  for (const financeAccess of [false, undefined, true]) {
+    const db = fakeDb({ tblbills: bills, tblcase }, { fail: "tblfundsrcvd" });
+    const html = renderToStaticMarkup(await BillsPanel({ caseId: CASE, db, session: STAFF, financeAccess }));
+    assert.equal(rows(html).length, 1, "bill still listed");
+    assert.equal(/Applied checks could not be loaded/.test(html), financeAccess === true, String(financeAccess));
+    assert.equal(db.calls.some((c) => c[0] === "tblfundsrcvd"), financeAccess === true, "payments read only with access");
+  }
 });

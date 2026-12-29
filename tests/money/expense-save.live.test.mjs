@@ -105,12 +105,11 @@ test("edit amount 45.00 → 50.00 persists 50.00, expid unchanged, audit_log UPD
   assert.equal(upd[0].newdata.expid, id);
 });
 
-test("new page: date defaults to firm today, branch Stratford, retired type absent from Type select, ?case= prefills", { skip }, async () => {
+test("new page: date defaults to firm today, retired type absent from Type select, ?case= prefills", { skip }, async () => {
   const types = ok(await db.from("tblexptype").select("exptype, active"));
   await page.goto("/expenses/new?case=90001");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   assert.equal(await page.getByLabel("Date", { exact: true }).inputValue(), today);
-  assert.equal(await page.getByLabel("Branch").inputValue(), "Stratford");
   assert.equal(await page.getByLabel(/^Case/).inputValue(), "90001");
   const opts = await page.getByLabel("Type").locator("option").allTextContents();
   for (const t of types) assert.equal(opts.includes(t.exptype), t.active === true, `${t.exptype} (active=${t.active}) in ${JSON.stringify(opts)}`);

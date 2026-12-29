@@ -53,9 +53,13 @@ const ok = <T>({ data, error }: { data: T; error: { message: string } | null }):
 const NEW_RATE = '399.00'; // invented; differs from every legacy default ($435/$475 × billingfactor)
 let billId = 0;
 let actIds: number[] = [];
+let priorSeparate: { personid: number; billseparately: boolean }[] = [];
 
 test.beforeAll(async () => {
   const s = db();
+  // Two rate boxes need two people billed separately; afterAll puts the flags back.
+  priorSeparate = ok(await s.from('tblbillingnames').select('personid,billseparately').in('personid', [1, 2]));
+  ok(await s.from('tblbillingnames').update({ billseparately: true }).in('personid', [1, 2]));
   billId = ok(await s.from('tblbills').insert({
     billcaseid: CASE_ID, billdate: '2026-09-01', billhours: 0, billbalance: 0, billnotice: '1st', billtype: 'timesheet',
   }).select('billid').single()).billid;
@@ -66,8 +70,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (!billId) return;
   const s = db();
+  for (const p of priorSeparate) ok(await s.from('tblbillingnames').update({ billseparately: p.billseparately }).eq('personid', p.personid));
+  if (!billId) return;
   const bill = ok(await s.from('tblbills').select('billpdfpath').eq('billid', billId).single());
   if (bill.billpdfpath) await s.storage.from(STORAGE_BUCKET).remove([bill.billpdfpath]);
   ok(await s.from('tblbilllines').delete().eq('billid', billId)); // before the bill: on delete restrict

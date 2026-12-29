@@ -191,7 +191,7 @@ Two steps must happen once, by a person, before Part 2 can run:
 
 ## Sync from Access: `SYNC_SKIP`
 
-`sync.sh` (the "Sync from Access" button) sets `SYNC_SKIP=tblactivity` unless the caller sets it (empty = reload all 20).
+`sync.sh` (the "Sync from Access" button) sets `SYNC_SKIP=tblactivity,tblbillingnames` unless the caller sets it (empty = reload all 20).
 `load.mjs` then neither clears nor loads those tables and `verify.mjs` does not compare them. Run by hand with
 `SYNC_SKIP` unset (the cutover), both treat all 20 tables as before.
 
@@ -200,4 +200,7 @@ Kept time can carry `actbillid` (0002) pointing at an app-made bill that the `tb
 so `load.mjs` also resets those rows to unbilled (`actbilled = false, actbillid = null`) inside the load transaction.
 Still lost on a sync: cases created in the app. Kept time on them is orphaned (`tblactivity_actcaseid_fkey` is NOT VALID;
 `verify.mjs` reports it as an orphan), and the case id can be handed out again later, which would attach that time to an unrelated case.
-Not guarded here (needs a decision); same for a billing name (`actwho`) added in the app.
+Not guarded here (needs a decision).
+
+Why `tblbillingnames`: people, billing factors and "Bill separately" are edited in the app (`/bills/people`), and a reload would
+wipe them. The cost: a person or factor added in Access no longer comes over; add it on `/bills/people`.

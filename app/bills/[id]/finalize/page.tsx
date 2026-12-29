@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { loadFinalize } from "@/lib/bills/finalize";
-import { finalizeErrorMessage, finalizedOn, hoursText, initialValues } from "@/lib/bills/finalize-model";
+import { finalizeErrorMessage, finalizedOn, hoursText, initialValues, unsavedRates } from "@/lib/bills/finalize-model";
 import { finalizeBillAction } from "../../actions";
 import { RecipientAlert } from "../../recipient-alert";
 import { FinalizeForm } from "./finalize-form";
@@ -65,6 +65,8 @@ export default async function FinalizePage({ params, searchParams }: { params: {
           base={base!}
           initial={initialValues(base!, new Map(data.prior))}
           initials={data.initials}
+          unsaved={unsavedRates(base!, new Map(data.prior))}
+          superseded={data.supersededBalance === null ? null : { billid: bill.supersedesbillid!, balance: data.supersededBalance }}
           fingerprint={data.fingerprint}
           action={finalizeBillAction.bind(null, id)}
         />

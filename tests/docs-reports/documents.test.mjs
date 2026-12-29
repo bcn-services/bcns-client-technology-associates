@@ -298,6 +298,8 @@ test("live: a forged case scope never widens access to a real document", { skip:
   assert.equal(r.error, null);
   if (!r.data.length) return; // nothing uploaded yet in this stack
   const { id, caseid } = r.data[0];
-  assert.equal((await loadDocument(db, SESSION, id, caseid)).id, id);
-  assert.equal(await code(() => loadDocument(db, SESSION, id, caseid + 1)), "notfound");
+  // The first document may belong to an expense, which needs finance access to read at all.
+  const reader = { ...SESSION, financeAccess: true };
+  assert.equal((await loadDocument(db, reader, id, caseid)).id, id);
+  assert.equal(await code(() => loadDocument(db, reader, id, caseid + 1)), "notfound");
 });

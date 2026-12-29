@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const { hoursRange, listHours, BAD_RANGE } = await import("../../lib/time/hours.ts");
 const { commonItems, FIRM_ITEMS } = await import("../../lib/time/common.ts");
 const { appendItem } = await import("../../lib/time/append.ts");
-const { parsePerson, runSavePerson } = await import("../../lib/bills/people.ts");
+const { changedOnly, parsePerson, runSavePerson, savePerson } = await import("../../lib/bills/people.ts");
 const { resolveWho } = await import("../../lib/time/week.ts");
 const React = (await import("react")).default;
 const { renderToStaticMarkup } = await import("react-dom/server");
@@ -98,4 +98,18 @@ test("hours page: total first, then the rows with initials; a reversed range sho
   const bad = await render("2026-03-01", "2026-02-01");
   assert.match(bad, /role="alert"/);
   assert.doesNotMatch(bad, /<table/);
+});
+
+test("saving a billing name writes only what changed, so a stale page can't revert another admin's edit", async () => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries({ personid: "2", initials: "JSH", initials__orig: "JSH", billingfactor: "0.750", billingfactor__orig: "0.75", billseparately: "on", billseparately__orig: "false" })) f.set(k, v);
+  const p = parsePerson(f);
+  assert.deepEqual(changedOnly(p, f), { billseparately: true });
+  const db = fake(() => ({ data: [{ personid: 2 }], error: null }));
+  await savePerson(db, p, changedOnly(p, f));
+  assert.deepEqual(db.calls.find((c) => c[0] === "update"), ["update", { billseparately: true }]);
+  db.calls.length = 0;
+  f.set("billseparately__orig", "true");
+  await savePerson(db, p, changedOnly(p, f));
+  assert.deepEqual(db.calls, [], "nothing changed, nothing written");
 });

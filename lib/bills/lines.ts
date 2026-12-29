@@ -107,7 +107,7 @@ export type TimeRow = {
   /** thousandths */
   factor: number | null;
   worked: number;
-  /** Hours printed: worked × factor rounded half-up to hundredths on the shared line, else worked. */
+  /** Hours printed: worked × factor rounded half-up to hundredths on the shared line; worked when the factor is 1.000 or the person bills separately. */
   billed: number;
 };
 
@@ -119,7 +119,7 @@ export function timeRows(input: PricingInput): TimeRow[] {
     const known = r.personid !== null && Object.hasOwn(input.factors, r.personid);
     const factor = known ? input.factors[r.personid!]! : null;
     const group = known && input.separate?.includes(r.personid!) ? r.personid : null;
-    const billed = factor !== null && group === null ? floorDiv(safeProduct(r.hours, factor) + 5_000, 10_000) * 10 : r.hours;
+    const billed = factor !== null && factor !== 1000 && group === null ? floorDiv(safeProduct(r.hours, factor) + 5_000, 10_000) * 10 : r.hours;
     return { key: r.id ?? -(i + 1), date: r.date, description: r.description, personid: r.personid, group, factor, worked: r.hours, billed };
   });
   // Stable sort: date order survives inside each group; the shared line (null) goes first.

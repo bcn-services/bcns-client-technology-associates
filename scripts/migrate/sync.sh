@@ -22,7 +22,8 @@
 #                    Docker can bind-mount (colima only shares $HOME and /tmp/colima).
 # Never reads .env.local. Never echoes the SA password or the DB URL's password.
 #   SYNC_SKIP        comma list of legacy tables load.mjs/verify.mjs leave alone. Default tblactivity: Access has
-#                    no time (billing runs off Excel timesheets), so the app's own time entries must survive.
+#                    no time (billing runs off Excel timesheets), so the app's own time entries must survive; and
+#                    tblbillingnames: people, factors and "Bill separately" are edited in the app (/bills/people).
 #                    Set to empty for a full reload. load/verify run by hand (cutover) never default it.
 #   MAX_BACKUP_AGE_HOURS  default 48; refuse a backup older than this (set once, in the workflow env)
 #   Freshness checks (older than the last succeeded run's backup_at, older than MAX_BACKUP_AGE_HOURS)
@@ -38,7 +39,7 @@ cd "$(dirname "$0")/../.."
 : "${RUN_ID?RUN_ID must be set (empty = no status tracking)}"
 [[ -z "$RUN_ID" || "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "sync: RUN_ID must be digits" >&2; exit 2; }
 export MIGRATE_DB_URL
-export SYNC_SKIP="${SYNC_SKIP-tblactivity}"
+export SYNC_SKIP="${SYNC_SKIP-tblactivity,tblbillingnames}"
 
 if [[ "${REQUIRE_LOCAL_DB:-}" == 1 ]]; then
   host=$(sed -E 's#^[a-z]+://([^@/]*@)?([^:/?]+).*#\2#' <<<"$MIGRATE_DB_URL")

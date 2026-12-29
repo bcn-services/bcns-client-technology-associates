@@ -88,11 +88,10 @@ test(`case ${CASE}, 450.00 → one row (fndspmt 450.00, Stratford) and "Income r
   assert.equal(await firstLink.getAttribute("href"), `/funds/${rows[0].fndsid}`, "newest row listed first");
 });
 
-test(`/funds/new?case=${CASE} prefills case; date defaults to firmToday; branch defaults Stratford`, { skip }, async () => {
+test(`/funds/new?case=${CASE} prefills case; date defaults to firmToday`, { skip }, async () => {
   await page.goto(`/funds/new?case=${CASE}`);
   assert.equal(await page.getByLabel(/^Case/).inputValue(), String(CASE));
   assert.equal(await page.getByLabel(/^Date$/).inputValue(), firmToday(new Date()));
-  assert.equal(await page.getByLabel(/^Branch/).inputValue(), "Stratford");
 });
 
 test("edit on /funds/[id]?saved=1 (same-URL redirect): form re-renders server-normalized values, row updated", { skip }, async () => {

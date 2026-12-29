@@ -218,6 +218,18 @@ test("SYNC_SKIP=tblactivity keeps the app's time, reloads the rest, and unbills 
   } finally { assert.equal(runLoad(SMALL).ok, true); }
 });
 
+test("sync.sh's default SYNC_SKIP keeps billing names: app edits to a factor or Bill separately, and people added in the app", () => {
+  assert.equal(runLoad(SMALL).ok, true);
+  sql(`update tblbillingnames set billingfactor = 0.432, billseparately = true where personid = 11;
+       insert into tblbillingnames (personid, initials, billingfactor) values (900, 'APP', 0.5);`);
+  try {
+    const r = runLoad(SMALL, { skip: "tblactivity,tblbillingnames" });
+    assert.equal(r.ok, true, r.stderr);
+    assert.deepEqual(sql(`select billingfactor::text, billseparately::text from tblbillingnames where personid = 11;`)[0], ["0.432", "true"]);
+    assert.equal(one(`select initials from tblbillingnames where personid = 900;`), "APP");
+  } finally { assert.equal(runLoad(SMALL).ok, true); }
+});
+
 test("SYNC_SKIP naming a non-legacy table exits 2 and changes nothing", () => {
   assert.equal(runLoad(SMALL).ok, true);
   sql(`update tblcase set casetitle = 'untouched' where caseid = 5001;`);

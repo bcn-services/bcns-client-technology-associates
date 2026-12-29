@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
-import { CaseInputError, saveCase, type Db } from "@/lib/cases/record";
+import { CaseInputError, dropLocked, saveCase, type Db } from "@/lib/cases/record";
 import { SaInputError, saveServiceAuth } from "@/lib/cases/service-auths";
 import { firmToday } from "@/lib/cases/presets";
 import { docConfig } from "@/lib/bill-docs/invoice";
@@ -48,6 +48,7 @@ export async function saveCaseAction(id: number, formData: FormData): Promise<vo
   if (!Number.isInteger(id) || id <= 0) throw new Error("invalid case id");
   let q: string;
   try {
+    dropLocked(formData);
     const written = await saveCase(createServerClient() as unknown as Db, id, formData, new Date());
     q = `saved=${Object.keys(written).length ? "1" : "0"}`;
   } catch (e) {

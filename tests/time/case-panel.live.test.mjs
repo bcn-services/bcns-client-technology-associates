@@ -56,9 +56,9 @@ test("live A: /cases/90001 Time panel shows KJS (unbilled) and JON (billed) rows
   await panel().getByRole("heading", { name: "Time" }).waitFor();
   const kjs = panel().getByTestId("time-row").filter({ hasText: "Site inspection" });
   const jon = panel().getByTestId("time-row").filter({ hasText: "Photo review" });
-  assert.match(norm(await kjs.innerText()), /KJS 2\.000 Site inspection$/);
+  assert.match(norm(await kjs.innerText()), /KJS 2\.00 Site inspection$/);
   assert.equal(await kjs.getByTestId("billed-marker").count(), 0);
-  assert.match(norm(await jon.innerText()), /JON 1\.500 Photo review billed$/);
+  assert.match(norm(await jon.innerText()), /JON 1\.50 Photo review billed$/);
   assert.equal(await jon.getByTestId("billed-marker").count(), 1);
   await unbilled();
   const text = await panel().innerText();

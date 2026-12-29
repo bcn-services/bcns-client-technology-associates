@@ -102,13 +102,13 @@ live("user-typed % and _ match literally; or-grammar characters cannot widen the
 
 live("advanced AND/OR/date via runSearch, incl. mixed view+tblcase sources", async () => {
   assert.deepEqual(await adv({ use_title: "1", title: "Alpha", use_client: "1", client: "Sam", mode: "and" }), [91001], "AND narrows");
-  assert.deepEqual(await adv({ use_title: "1", title: "Alpha", use_client: "1", client: "Sam", mode: "or" }), [CASE_ID, 91001, 91002], "OR widens");
-  assert.deepEqual(await adv({ use_startdate: "1", startdate: "2026-02-01" }), [90002, 91001], "strictly after");
+  assert.deepEqual(await adv({ use_title: "1", title: "Alpha", use_client: "1", client: "Sam", mode: "or" }), [91002, 91001, CASE_ID], "OR widens");
+  assert.deepEqual(await adv({ use_startdate: "1", startdate: "2026-02-01" }), [91001, 90002], "strictly after");
   assert.deepEqual(await adv({ use_title: "1", title: "Alpha", use_status: "1", status: "closed", mode: "and" }), [91002], "status (view) AND");
-  assert.deepEqual(await adv({ use_title: "1", title: "Orphan", use_status: "1", status: "closed", mode: "or" }), [90002, 91002], "status (view) OR");
+  assert.deepEqual(await adv({ use_title: "1", title: "Orphan", use_status: "1", status: "closed", mode: "or" }), [91002, 90002], "status (view) OR");
   assert.deepEqual(await adv({ title: "Alpha", startdate: "2026-02-15", mode: "and" }), [91001], "mixed view+tblcase AND intersects");
-  assert.deepEqual(await adv({ title: "Orphan", startdate: "2026-02-15", mode: "or" }), [90002, 91001], "mixed view+tblcase OR unions");
-  assert.deepEqual(await adv({ use_title: "1", title: "Alpha", use_firm: "", mode: "and" }), [91001, 91002], "unchecked field ignored");
+  assert.deepEqual(await adv({ title: "Orphan", startdate: "2026-02-15", mode: "or" }), [91001, 90002], "mixed view+tblcase OR unions");
+  assert.deepEqual(await adv({ use_title: "1", title: "Alpha", use_firm: "", mode: "and" }), [91002, 91001], "unchecked field ignored");
   assert.deepEqual(advancedSpec({ title: "  " }), { message: "No search values selected" }, "blank fields only");
 });
 

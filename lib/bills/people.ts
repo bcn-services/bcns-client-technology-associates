@@ -41,8 +41,20 @@ export function parsePerson(formData: FormData): PersonInput {
   return { personid: id ? Number(id) : null, initials, billingfactor, billseparately: get("billseparately") === "on" };
 }
 
+type PersonRow = Partial<Omit<PersonInput, "personid">>;
+
+/** Columns that differ from what the form was rendered with (`<col>__orig`), so a stale form never reverts another admin's edit. */
+export function changedOnly({ personid: _id, ...row }: PersonInput, formData: FormData): PersonRow {
+  return Object.fromEntries(Object.entries(row).filter(([k, v]) => {
+    const orig = formData.get(`${k}__orig`);
+    return k === "billingfactor" && orig ? Number(orig) !== Number(v) : orig !== String(v);
+  }));
+}
+
 /** A new person's id comes from the column's identity. */
-export async function savePerson(db: Db, { personid, ...row }: PersonInput): Promise<void> {
+export async function savePerson(db: Db, { personid, ...full }: PersonInput, changed: PersonRow = full): Promise<void> {
+  const row = personid === null ? full : changed;
+  if (!Object.keys(row).length) return;
   const t = db.from("tblbillingnames");
   const { data, error } = personid === null
     ? await t.insert(row).select("personid")
@@ -67,7 +79,8 @@ export async function runSavePerson(formData: FormData, deps: {
   }
   if (!code) {
     try {
-      await savePerson(deps.db(), parsePerson(formData));
+      const p = parsePerson(formData);
+      await savePerson(deps.db(), p, changedOnly(p, formData));
     } catch (e) {
       if (e instanceof PersonError) code = e.code;
       else {

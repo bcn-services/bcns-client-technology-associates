@@ -99,7 +99,7 @@ test("done-when: Create SA → PDF with caption, case number, rate and each unbi
   const t = pdfText(store.files.get(key));
   const all = t.join("\n");
   for (const s of ["Sample Caption / Invented v. Fixture-Co / #992701", "Rowan O'Test-wood, Esq. / (000) 555-0100", "Placeholder & Sample LLP",
-    "$435/hr", "8/10/26", "Reviewed invented deposition", "2.00", "8/11/26", "Drafted sample memo", "1.50", "8/12/26", "Call with fixture counsel", "0.13",
+    "$435/hr", "8/10/26", "Reviewed invented deposition", "2.00", "8/11/26", "Drafted sample memo", "1.50", "8/12/26", "Call with fixture counsel", "0.125",
     "9/30/2026", "Tax ID # 00-0000000", "Sample Consulting Co."]) assert.ok(all.includes(s), `missing "${s}" in ${JSON.stringify(t)}`);
   assert.ok(!all.includes("ALREADY BILLED"), "billed rows (either flag) never print");
   assert.ok(all.indexOf("8/10/26") < all.indexOf("8/11/26") && all.indexOf("8/11/26") < all.indexOf("8/12/26"), "oldest first");

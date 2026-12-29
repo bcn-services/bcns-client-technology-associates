@@ -6,6 +6,7 @@ import { summarize, timeRows, type BillLine } from "@/lib/bills/lines";
 import {
   MAX_ITEMS, centsText, finalLines, finalizeErrorMessage, hoursText, lineKey, rateKey, testimonyText, timesheetTotals, type FinalizeBase,
 } from "@/lib/bills/finalize-model";
+import { fmtCents } from "@/lib/expenses/list";
 import { LinesTable } from "./lines-table";
 
 const input = "rounded border border-slate-300 px-2 py-1";
@@ -14,10 +15,13 @@ const input = "rounded border border-slate-300 px-2 py-1";
  * Finalize form: every box is controlled, and the preview + total run the same `finalLines` → `summarize` the server
  * action runs on the posted form, so the total on screen is the total saved. Save is disabled while a box is invalid.
  */
-export function FinalizeForm({ base, initial, initials, fingerprint, action }: {
+export function FinalizeForm({ base, initial, initials, unsaved, superseded, fingerprint, action }: {
   base: FinalizeBase;
   initial: Record<string, string>;
   initials: Record<number, string>;
+  /** Totals whose starting rate is a guess (see unsavedRates). */
+  unsaved: (number | null)[];
+  superseded: { billid: number; balance: number } | null;
   fingerprint: string;
   action: (formData: FormData) => void | Promise<void>;
 }) {
@@ -55,7 +59,8 @@ export function FinalizeForm({ base, initial, initials, fingerprint, action }: {
       {base.billType === "timesheet" && base.input.activity.length > 0 && (
         <fieldset className="space-y-2 rounded border border-slate-200 p-3">
           <legend className="px-1 text-sm font-semibold">Time records</legend>
-          <p className="text-xs text-slate-500">Records given the same invoice line number print as one line.</p>
+          <p className="text-xs text-slate-500">Records given the same invoice line number print as one line.
+            {superseded && ` Line numbers from bill #${superseded.billid} are not carried over; set them again.`}</p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="finalize-records">
               <thead>
@@ -92,6 +97,11 @@ export function FinalizeForm({ base, initial, initials, fingerprint, action }: {
       {base.billType === "timesheet" && (
         <fieldset className="grid gap-3 rounded border border-slate-200 p-3 sm:grid-cols-2">
           <legend className="px-1 text-sm font-semibold">Hourly rates</legend>
+          {superseded && unsaved.length > 0 && (
+            <p role="alert" data-testid="finalize-rate-warning" className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:col-span-2">
+              {`Bill #${superseded.billid} grouped people differently, so its rate may not fit ${unsaved.map((p) => (p === null ? "the shared line" : initials[p] ?? `person ${p}`)).join(", ")}. Check the rate below before finalizing.`}
+            </p>
+          )}
           {timesheetTotals(base.input).map((l) => box(
             rateKey(l.personid),
             l.personid === null ? "Standard rate (shared line)" : `Rate for ${initials[l.personid] ?? `person ${l.personid}`}`,
@@ -138,6 +148,7 @@ export function FinalizeForm({ base, initial, initials, fingerprint, action }: {
       )}
       {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
       {lines && <LinesTable lines={lines} testid="finalize-preview" />}
+      {superseded && <p data-testid="finalize-superseded" className="text-sm">{`Bill #${superseded.billid}, which this replaces, had a balance of $${fmtCents(superseded.balance)}.`}</p>}
       <SaSubmit label="Finalize bill" disabled={!!problem} />
     </form>
   );

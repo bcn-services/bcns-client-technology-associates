@@ -70,14 +70,24 @@ export const rateKey = (personid: number | null): string => `rate.${personid ?? 
 export const lineKey = (key: number): string => `line.${key}`;
 
 /**
- * The shared line's starting rate on a revision. An old-style bill had a total per person, lumped people included:
- * take the 1.000 person's stored rate, else the default. A new-style bill stored it on its no-person total.
+ * The shared line's starting rate on a revision: the superseded bill's own shared total when it has one. An old-style
+ * bill had only a total per person: take the 1.000 person's stored rate, else the default (`unsavedRates` flags both).
  */
 function priorShared(input: PricingInput, prior: Map<number | null, number>): number | undefined {
+  if (prior.has(null)) return prior.get(null);
   const lumped = [...prior.keys()].filter((p): p is number => p !== null && !input.separate?.includes(p));
-  if (!lumped.length) return prior.get(null);
   const full = lumped.find((p) => input.factors[p] === 1000);
   return full === undefined ? undefined : prior.get(full);
+}
+
+/**
+ * Timesheet revision: the totals the superseded bill grouped differently, so their starting rate is a guess to check.
+ * That is a total it had no rate for, or a shared line that now takes in someone it totalled on their own.
+ */
+export function unsavedRates(base: FinalizeBase, prior: Map<number | null, number>): (number | null)[] {
+  if (base.billType !== "timesheet" || !prior.size) return [];
+  const joined = [...prior.keys()].some((p) => p !== null && !base.input.separate?.includes(p));
+  return timesheetTotals(base.input).map((l) => l.personid).filter((p) => !prior.has(p) || (p === null && joined));
 }
 
 /** Priced or stored non-timesheet lines → groups (detail items closed by their estimate total) + flat lines. */

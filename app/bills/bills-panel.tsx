@@ -14,7 +14,7 @@ import { listBillChecks, type BillCheck } from "@/lib/funds/case";
 
 /** Loads the case's bills; a failed read renders a note instead of breaking the case page. */
 /**
- * `financeAccess`: links into /funds only for people who have it. `email`: the case page's "Email bill" block
+ * `financeAccess`: payments received, and links into /funds, only for people who have it. `email`: the case page's "Email bill" block
  * (./[id]/send/case-email), passed in so this panel never loads the send code.
  */
 export async function BillsPanel({ caseId, db, session, financeAccess = false, email }: {
@@ -25,7 +25,7 @@ export async function BillsPanel({ caseId, db, session, financeAccess = false, e
   const bills = await listCaseBills(d, caseId).catch((e) => { console.error("case bills read:", e); return null; });
   const admin = s.role === "admin";
   const [checks, output] = bills ? await Promise.all([
-    listBillChecks(d, bills.map((b) => b.billid)).catch((e) => { console.error("bill checks read:", e); return null; }),
+    !financeAccess ? [] : listBillChecks(d, bills.map((b) => b.billid)).catch((e) => { console.error("bill checks read:", e); return null; }),
     loadBillOutput(d, bills, admin).catch((e) => { console.error("bill output read:", e); return null; }),
   ]) : [[], new Map()];
   return <BillsPanelView caseId={caseId} bills={bills} admin={admin} checks={checks} output={output} financeAccess={financeAccess} email={admin ? email : null} />;
@@ -90,12 +90,12 @@ export function BillsPanelView({ caseId, bills, admin, checks = [], output = new
           {/* Checks applied to each bill (reversal rows included), outside the case-bill rows so each row keeps one link. */}
           {checks == null ? (
             <p className="text-sm text-red-700">Applied checks could not be loaded.</p>
-          ) : checks.length > 0 && (
+          ) : financeAccess && checks.length > 0 && (
             <ul aria-label="Applied checks" data-testid="bill-checks" className="text-sm">
               {bills.flatMap((b) => checks.filter((c) => c.fndsbillid === b.billid).map((c) => (
                 <li key={c.fndsid} data-testid="bill-check" data-billid={b.billid}>
                   Bill {b.billid} ({b.billdate}):{" "}
-                  {financeAccess ? <Link href={`/funds/${c.fndsid}`} className="underline">{c.fndsdate} · ${c.amount}</Link> : <>{c.fndsdate} · ${c.amount}</>}
+                  <Link href={`/funds/${c.fndsid}`} className="underline">{c.fndsdate} · ${c.amount}</Link>
                 </li>
               )))}
             </ul>

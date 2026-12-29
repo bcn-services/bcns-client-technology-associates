@@ -86,7 +86,7 @@ test("journey-03 selectors each match exactly once; timesheet default checks bot
   assert.equal(await admin.getByText(/unbilled hours/i).count(), 1);
   assert.equal(await admin.getByLabel(/balance/i).count(), 1);
   assert.equal(await admin.getByRole("button", { name: /create bill|save/i }).count(), 1);
-  assert.match(await admin.getByText(/unbilled hours/i).innerText(), /2\.000/);
+  assert.match(await admin.getByText(/unbilled hours/i).innerText(), /2\.00/);
   assert.deepEqual(await boxes().evaluateAll((els) => els.map((e) => e.checked)), [true, true]);
   await admin.getByLabel("Bill type").selectOption("retainer");
   assert.deepEqual(await boxes().evaluateAll((els) => els.map((e) => e.checked)), [false, false]);
@@ -134,7 +134,7 @@ test("done-when 1 live: timesheet defaults + balance 450.00 → /bills/<id>; hou
   assert.equal(b[0].billfilename, `Bill${CASE} ${attyLast} ${firmToday(new Date()).replaceAll("-", " ")}-0`);
   assert.deepEqual(await acts(), [[true, b[0].billid], [true, b[0].billid]]);
   await admin.goto(`/bills/new?case=${CASE}`);
-  assert.match(await admin.getByText(/unbilled hours/i).innerText(), /0\.000/);
+  assert.match(await admin.getByText(/unbilled hours/i).innerText(), /0\.00/);
 });
 
 test("replayed create POST: admin control inserts a bill; staff replay → error=forbidden and no tblbills row", { skip }, async () => {

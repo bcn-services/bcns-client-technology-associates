@@ -11,7 +11,7 @@ require("react-dom").useFormStatus ??= () => ({ pending: false });
 
 const { dateDescription } = await import("../../lib/cases/work-sheet.ts");
 const { searchWorkStatus } = await import("../../lib/cases/presets.ts");
-const { diffCase, parseCaseForm, parseOrig } = await import("../../lib/cases/record.ts");
+const { diffCase, dropLocked, parseCaseForm, parseOrig } = await import("../../lib/cases/record.ts");
 const { mailtoHref } = await import("../../lib/contacts/mailto.ts");
 const { billMailto } = await import("../../lib/bills/send.ts");
 const { recordCaseOpen, recentCases } = await import("../../lib/cases/recent.ts");
@@ -41,6 +41,10 @@ test("sheet search: every word, any of the searched columns", () => {
 test("a locked (not submitted) attorney / client is never written", () => {
   const f = form({ casetitle: "New", casetitle__orig: "Old", caseatty__orig: "4", caseclient__orig: "5" });
   assert.deepEqual(diffCase(parseOrig(f), parseCaseForm(f)), { casetitle: "New" });
+  // Submitted anyway: dropped unless the form says it was unlocked.
+  const sent = (o) => { const g = form({ caseatty: "9", caseatty__orig: "4", ...o }); dropLocked(g); return diffCase(parseOrig(g), parseCaseForm(g)); };
+  assert.deepEqual(sent({}), {});
+  assert.deepEqual(sent({ relink: "1" }), { caseatty: 9 });
 });
 
 test("attorney mailto: blank or malformed is no link; the address is encoded", () => {
@@ -89,15 +93,14 @@ test("record form: Save always offered; only Relink fields are disabled", () => 
   assert.match(html, /<input name="casetitle"\/><fieldset disabled=""/);
 });
 
-test("bills panel: /funds links only with finance access; without it the check is plain text", () => {
+test("bills panel: payments received and /funds links only with finance access", () => {
   const bills = [{ billid: 11, billdate: "2026-01-02", billtype: "Retainer", billbalance: 100, billnotice: "1st" }];
   const checks = [{ fndsid: 5, fndsbillid: 11, fndsdate: "2026-01-03", amount: "50.00" }];
   const html = (financeAccess) => renderToStaticMarkup(BillsPanelView({ caseId: 1, bills, admin: true, checks, financeAccess }));
   assert.match(html(true), /href="\/funds\/5"/);
   assert.match(html(true), /Record payment/);
   for (const off of [html(false), html(undefined)]) {
-    assert.doesNotMatch(off, /href="\/funds|Record payment/);
-    assert.match(off, /2026-01-03 · \$50\.00/);
+    assert.doesNotMatch(off, /href="\/funds|Record payment|2026-01-03|50\.00/);
   }
 });
 
@@ -110,12 +113,17 @@ test("work sheet: a row renders with its originals, overdue in text; Save writes
   assert.match(html, /name="casestatdescription__orig" value="\(1\/1\/2026\) old"/);
   assert.match(html, /aria-label="[^"]+, case 7"/);
 
-  let written;
+  let written, stored = "(1/1/2026) old";
   const db = { from: () => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { caseid: 7 }, error: null }) }) }),
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { caseid: 7, casestatdescription: stored }, error: null }) }) }),
     update: (v) => ({ eq: async () => { written = v; return { error: null }; } }),
   }) };
   const f = form({ casestatdescription: "new", casestatdescription__orig: "(1/1/2026) old", casestatpointman: "KJS", casestatpointman__orig: "KJS" });
   await saveSheetRow(db, 7, f, new Date("2026-03-05T12:00:00Z"), "2026-03-05");
   assert.deepEqual(written, { casestatdescription: "(3/5/2026) new", casestatlastupdated: "2026-03-05T12:00:00.000Z" });
+
+  // A colleague changed the same field since the sheet opened: refused, nothing written.
+  written = undefined; stored = "(3/4/2026) theirs";
+  await assert.rejects(saveSheetRow(db, 7, form({ casestatdescription: "new", casestatdescription__orig: "(1/1/2026) old" }), new Date(), "2026-03-05"), (e) => e.code === "stale");
+  assert.equal(written, undefined);
 });

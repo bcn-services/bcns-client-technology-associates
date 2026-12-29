@@ -236,6 +236,7 @@ test("revision: Finalize pre-fills from the superseded bill's STORED rates / est
   db.tables.tblbills.push(bill({ billfinalizedat: "2026-09-02T12:00:00Z", billnotice: "Cancelled" }));
   const d = await loadFinalize(db, 801);
   assert.deepEqual(initialValues(d.base, new Map(d.prior)), { "rate.1": "250.00", "line.21": "1" });
+  assert.equal(d.supersededBalance, 50_000);
 
   const dep = world({
     bill: { billid: 801, supersedesbillid: B, billtype: "depo" },

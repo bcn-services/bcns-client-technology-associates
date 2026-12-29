@@ -1,5 +1,5 @@
 /** Saving one row of the editable Work Status sheet, through the case record's own save. */
-import { saveCase, type Db, type Row } from "./record";
+import { dropLocked, saveCase, type Db, type Row } from "./record";
 
 const lf = (s: string) => s.replace(/\r\n?/g, "\n");
 
@@ -19,5 +19,6 @@ export function dateDescription(form: FormData, today: string): void {
 
 export function saveSheetRow(db: Db, id: number, form: FormData, now: Date, today: string): Promise<Row> {
   dateDescription(form, today);
-  return saveCase(db, id, form, now);
+  dropLocked(form);
+  return saveCase(db, id, form, now, { refuseStale: true });
 }

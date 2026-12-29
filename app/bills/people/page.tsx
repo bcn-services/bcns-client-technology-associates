@@ -16,7 +16,14 @@ function PersonForm({ person }: { person?: Person }) {
   const id = person ? `p${person.personid}` : "new";
   return (
     <form action={savePersonAction} data-testid={person ? "person-row" : "person-add"} className="flex flex-wrap items-end gap-3 text-sm">
-      {person && <input type="hidden" name="personid" value={person.personid} />}
+      {person && (
+        <>
+          <input type="hidden" name="personid" value={person.personid} />
+          <input type="hidden" name="initials__orig" value={person.initials} />
+          <input type="hidden" name="billingfactor__orig" value={person.billingfactor} />
+          <input type="hidden" name="billseparately__orig" value={String(person.billseparately)} />
+        </>
+      )}
       <label htmlFor={`${id}-initials`} className="grid gap-1">Initials
         <input id={`${id}-initials`} name="initials" required maxLength={10} defaultValue={person?.initials ?? ""} className={`${input} w-24`} />
       </label>
