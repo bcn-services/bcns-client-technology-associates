@@ -42,14 +42,13 @@ after(async () => {
 });
 
 const unlockAndSave = async (fill) => {
-  await page.getByRole("button", { name: "Unlock" }).click();
   await fill();
   const prev = page.url();
   await page.getByRole("button", { name: "Save" }).click();
   await page.waitForURL((u) => u.href !== prev && /saved=|error=/.test(u.href));
 };
 
-test("record opens locked, shows fixture values, attorney, firm, client, slots; no delete control", { skip }, async () => {
+test("record opens editable with attorney / client locked, shows fixture values, attorney, firm, client, slots; no delete control", { skip }, async () => {
   await page.goto(`/cases/${ID}`);
   const main = page.locator("main");
   await assert.doesNotReject(main.getByRole("heading", { name: new RegExp(String(ID)) }).waitFor());
@@ -62,7 +61,10 @@ test("record opens locked, shows fixture values, attorney, firm, client, slots; 
   assert.equal(await page.locator("#f-casestatpriority").inputValue(), snapshot.casestatpriority);
   assert.equal(await page.locator("#f-casestatwaitingfor").inputValue(), snapshot.casestatwaitingfor);
   assert.equal(await page.locator("#f-caseinquiry").inputValue(), String(snapshot.caseinquiry));
-  assert.ok(await page.locator("#f-casetitle").isDisabled(), "opens locked");
+  assert.ok(await page.locator("#f-casetitle").isEditable(), "ordinary fields open editable");
+  for (const f of ["caseatty", "caseclient", "caseinquiry"]) assert.ok(await page.locator(`#f-${f}`).isDisabled(), `${f} opens locked`);
+  await page.getByRole("button", { name: "Unlock attorney / client" }).click();
+  assert.ok(await page.locator("#f-caseatty").isEnabled());
   assert.equal(await page.getByRole("button", { name: /delete/i }).count(), 0);
 });
 
@@ -92,7 +94,6 @@ test("priority change through the action stamps now; notes-only does not", { ski
 
 test("stale editor through the action: notes-only save must not revert an out-of-band change", { skip }, async () => {
   await page.goto(`/cases/${ID}`);
-  await page.getByRole("button", { name: "Unlock" }).click();
   ok(await db.from("tblcase").update({ casesubject: "QA out-of-band" }).eq("caseid", ID));
   await page.locator("#f-casenotes").fill(`qa stale ${Date.now()}`);
   await page.getByRole("button", { name: "Save" }).click();

@@ -31,18 +31,18 @@ test("listCaseBills returns billpaiddate; panel shows it for the Paid bill only,
   const bills = await listCaseBills(fakeDb(tables()), CASE);
   assert.equal(bills.find((b) => b.billid === 903).billpaiddate, "2026-08-15");
   assert.equal(bills.some((b) => b.billid === 904), false);
-  const html = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills, admin: false }));
+  const html = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills, admin: false, financeAccess: true }));
   assert.match(rowFor(html, 903), /data-testid="bill-paid-date"> 2026-08-15</);
   assert.doesNotMatch(rowFor(html, 902), /bill-paid-date/);
   // a non-Paid bill carrying a stale paid date does not show it
-  const stale = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills: [{ ...N, billpaiddate: "2026-01-01" }], admin: true }));
+  const stale = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills: [{ ...N, billpaiddate: "2026-01-01" }], admin: true, financeAccess: true }));
   assert.doesNotMatch(stale, /2026-01-01/);
 });
 
 test("Record payment links: one per open bill, exact href, none for Paid, none inside case-bill rows, both roles", async () => {
   const bills = await listCaseBills(fakeDb(tables()), CASE);
   for (const admin of [true, false]) {
-    const html = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills, admin }));
+    const html = renderToStaticMarkup(BillsPanelView({ caseId: CASE, bills, admin, financeAccess: true }));
     const links = [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>Record payment[^<]*<\/a>/g)].map((m) => m[1].replaceAll("&amp;", "&"));
     assert.deepEqual(links.sort(), [`/funds/new?case=${CASE}&bill=901`, `/funds/new?case=${CASE}&bill=902`]);
     for (const r of rows(html)) assert.doesNotMatch(r, /funds\/new/);

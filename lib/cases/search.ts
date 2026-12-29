@@ -128,7 +128,7 @@ async function ids(db: Loose, source: Source, mode: Spec["mode"], preds: Pred[],
     if (mode === "or") q = q.or(preds.map(orElement).join(","));
     else for (const p of preds) q = q.filter(p.column, p.op, p.value);
     const to = limit == null ? from + 999 : limit;
-    const { data, error } = await q.order("caseid").range(from, to);
+    const { data, error } = await q.order("caseid", { ascending: false }).range(from, to);
     if (error) throw new QueryError(describeError(TABLE[source], error));
     out.push(...(data as { caseid: number }[]).map((r) => r.caseid));
     if (limit != null || data.length < 1000) return out;
@@ -176,7 +176,7 @@ export function runSearch(db: Db, spec: Spec, limit = LIMIT): Promise<SearchResu
     } else if (spec.mode === "or") {
       // The first limit+1 of a union lie within the first limit+1 of each side.
       const [a, b] = await Promise.all([ids(d, "view", "or", view, limit), ids(d, "case", "or", kase, limit)]);
-      matched = [...new Set([...a, ...b])].sort((x, y) => x - y);
+      matched = [...new Set([...a, ...b])].sort((x, y) => y - x);
     } else {
       const [a, b] = await Promise.all([ids(d, "view", "and", view, null), ids(d, "case", "and", kase, null)]);
       const inB = new Set(b);

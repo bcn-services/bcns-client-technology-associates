@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { createUserClient } from "./client";
 
 export type Role = "admin" | "staff";
-export type Session = { userId: string; email: string; role: Role; personId: number | null };
+export type Session = { userId: string; email: string; role: Role; personId: number | null; financeAccess?: boolean };
 
 export class ForbiddenError extends Error {
   constructor(required: Role) {

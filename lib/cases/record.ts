@@ -245,6 +245,11 @@ export async function loadCaseRecord(db: Db, id: number) {
 }
 
 export type Option = { value: string; label: string };
+/** Lookup values, keeping a stored value that is off-list (or differs only in case) so an untouched save writes nothing. */
+export function textOptions(list: string[], cur: string): Option[] {
+  const out = list.map((o) => (cur && o.toLowerCase() === cur.toLowerCase() ? cur : o)).map((o) => ({ value: o, label: o }));
+  return cur && !out.some((o) => o.value === cur) ? [{ value: cur, label: cur }, ...out] : out;
+}
 const ci = (a: Option, b: Option) => a.label.toLowerCase().localeCompare(b.label.toLowerCase());
 
 /** Dropdown contents, read live. */

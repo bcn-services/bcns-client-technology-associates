@@ -45,7 +45,7 @@ function fakeDb(tables) {
     },
   };
 }
-const panel = async (tables, caseId, who) => renderToStaticMarkup(await BillsPanel({ caseId, db: fakeDb(tables), session: S[who] }));
+const panel = async (tables, caseId, who) => renderToStaticMarkup(await BillsPanel({ caseId, db: fakeDb(tables), session: S[who], financeAccess: true }));
 const list = async (tables, who) => renderToStaticMarkup(React.createElement(BillsListView, {
   groups: await runBillsList({ db: fakeDb(tables), now: NOW, session: Promise.resolve(S[who]) }), admin: who === "admin",
 }));

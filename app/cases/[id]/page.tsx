@@ -5,14 +5,17 @@ import { createServerClient } from "@/lib/db/client";
 import { getConfig } from "@/lib/env";
 import { resolveLegacyFile } from "@/lib/documents/legacy";
 import {
-  EVENT_SUGGESTIONS, errorMessage, field, attorneyName, clientName, firmAddress, formValue, origValue, loadCaseOptions, loadCaseRecord,
+  EVENT_SUGGESTIONS, errorMessage, field, attorneyName, clientName, firmAddress, formValue, origValue, loadCaseOptions, loadCaseRecord, textOptions,
   type CaseOptions, type Db, type Field, type Option, type Row,
 } from "@/lib/cases/record";
 import { saveCaseAction } from "./actions";
-import { LockedForm } from "./locked-form";
+import { LockedForm, Relink } from "./locked-form";
+import { recordCaseOpen } from "@/lib/cases/recent";
+import { mailtoHref } from "@/lib/contacts/mailto";
 import { ServiceAuthsPanel } from "./service-auths";
 import { TimePanel } from "./time-panel";
 import { BillsPanel } from "@/app/bills/bills-panel";
+import { CaseEmailBill } from "@/app/bills/[id]/send/case-email";
 import { CaseFundsPanel } from "@/app/funds/case-panel";
 import { CaseExpensesPanel } from "@/app/expenses/case-panel";
 import { CaseDocumentsPanel } from "@/app/documents/case-panel";
@@ -25,13 +28,7 @@ export const dynamic = "force-dynamic";
 type Params = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const input = "rounded border border-slate-300 px-2 py-1 disabled:bg-slate-50";
-const eqi = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** Lookup values, keeping a stored value that is off-list (or differs only in case) so an untouched save writes nothing. */
-function textOptions(list: string[], cur: string): Option[] {
-  const out = list.map((o) => ({ value: cur && eqi(o, cur) ? cur : o, label: cur && eqi(o, cur) ? cur : o }));
-  return cur && !out.some((o) => o.value === cur) ? [{ value: cur, label: cur }, ...out] : out;
-}
 function idOptions(list: Option[], cur: string): Option[] {
   return cur && !list.some((o) => o.value === cur) ? [{ value: cur, label: `(missing #${cur})` }, ...list] : list;
 }
@@ -105,7 +102,7 @@ function Slot({ title }: { title: string }) {
 }
 
 export default async function CaseRecordPage({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
-  await requireSession();
+  const session = await requireSession();
   if (!/^\d{1,9}$/.test(params.id)) notFound();
   const id = Number(params.id);
   const db = createServerClient() as unknown as Db;
@@ -113,6 +110,7 @@ export default async function CaseRecordPage({ params, searchParams }: { params:
   const [rec, o, sas] = await Promise.all([loadCaseRecord(db, id), loadCaseOptions(db),
     loadServiceAuths(db, id).catch((e) => { console.error("service auths read:", e); return null; })]);
   if (!rec) notFound();
+  void recordCaseOpen(db, session.userId, id, new Date()); // never rejects; the page doesn't wait for it
   // Legacy SA files (not made by the app) get an "Open file" link only when the NAS copy has them; a fault just hides the link.
   // The name index behind resolveLegacyFile is cached per folder, so these lookups share one directory read.
   const dir = getConfig().legacyDocsDir;
@@ -125,6 +123,7 @@ export default async function CaseRecordPage({ params, searchParams }: { params:
   const saved = first(searchParams.saved);
   const error = first(searchParams.error);
   const lastChange = kase.casestatlastupdated ? new Date(String(kase.casestatlastupdated)).toLocaleString("en-US", { timeZone: "America/New_York" }) : "";
+  const attyMail = mailtoHref(atty?.attyemail as string | null | undefined);
   const nav = "rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100";
 
   return (
@@ -155,15 +154,17 @@ export default async function CaseRecordPage({ params, searchParams }: { params:
           </section>
           <section className="min-w-0 space-y-1 rounded border border-slate-200 p-3">
             <h2 id="attorney-h" className="font-semibold">Attorney</h2>
-            <Control f={field("caseatty")} row={kase} o={o} labelledBy="attorney-h" />
+            <Relink><Control f={field("caseatty")} row={kase} o={o} labelledBy="attorney-h" /></Relink>
             <div className="text-sm font-medium">{attorneyName(atty)}</div>
-            <Detail label="Email" value={atty?.attyemail} />
+            {attyMail
+              ? <div className="break-all text-sm"><span className="text-slate-500">Email: </span><a href={attyMail} className="underline">{String(atty?.attyemail)}</a></div>
+              : <Detail label="Email" value={atty?.attyemail} />}
             <Detail label="Phone" value={atty?.attyphone} />
             <Detail label="Cell" value={atty?.attycellphone} />
           </section>
           <section className="min-w-0 space-y-1 rounded border border-slate-200 p-3">
             <h2 id="client-h" className="font-semibold">Client</h2>
-            <Control f={field("caseclient")} row={kase} o={o} labelledBy="client-h" />
+            <Relink><Control f={field("caseclient")} row={kase} o={o} labelledBy="client-h" /></Relink>
             <div className="text-sm font-medium">{clientName(client)}</div>
           </section>
         </div>
@@ -177,7 +178,7 @@ export default async function CaseRecordPage({ params, searchParams }: { params:
           <Labeled col="caseenddate" row={kase} o={o} />
           <Labeled col="tabranch" row={kase} o={o} />
           <div className="grid gap-1">
-            <Labeled col="caseinquiry" row={kase} o={o} />
+            <Relink><Labeled col="caseinquiry" row={kase} o={o} /></Relink>
             {kase.caseinquiry != null && <a href={`/inquiries/${kase.caseinquiry}`} className="text-sm underline">Open inquiry #{String(kase.caseinquiry)}</a>}
           </div>
           <Labeled col="otherexperts" row={kase} o={o} />
@@ -206,7 +207,8 @@ export default async function CaseRecordPage({ params, searchParams }: { params:
       {/* Headed slots for later lanes. */}
       <div className="grid gap-4 md:grid-cols-2">
         <ServiceAuthsPanel t={first(searchParams.t) ?? "initial"} caseId={id} rows={sas} today={firmToday(new Date())} saved={first(searchParams.sa)} error={first(searchParams.sa_error)} created={first(searchParams.sa_new)} legacyOpen={legacyOpen} />
-        <BillsPanel caseId={id} />
+        <BillsPanel caseId={id} financeAccess={session.financeAccess === true}
+          email={session.role === "admin" ? <CaseEmailBill caseId={id} /> : null} />
         <CaseFundsPanel caseId={id} />
         <CaseExpensesPanel caseId={id} />
         <TimePanel caseId={id} />

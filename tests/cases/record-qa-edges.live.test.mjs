@@ -40,7 +40,6 @@ after(async () => {
 
 const save = async (fill) => {
   await page.goto(`/cases/${ID}`);
-  await page.getByRole("button", { name: "Unlock" }).click();
   await fill();
   const prev = page.url();
   await page.getByRole("button", { name: "Save" }).click();
