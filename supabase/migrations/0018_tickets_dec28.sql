@@ -10,13 +10,21 @@ update profiles set financeaccess = true;
 do $$
 declare t text;
 begin
-  foreach t in array array['tblexpenses', 'tblfundsrcvd', 'bank_transactions'] loop
+  foreach t in array array['tblexpenses', 'tblfundsrcvd', 'bank_transactions', 'tbl_scannedbillandcheck'] loop
     execute format('drop policy authenticated_all on %I', t);
     execute format($p$create policy finance_all on %I for all to authenticated
       using (exists (select 1 from profiles p where p.id = auth.uid() and (p.role = 'admin' or p.financeaccess)))
       with check (exists (select 1 from profiles p where p.id = auth.uid() and (p.role = 'admin' or p.financeaccess)))$p$, t);
   end loop;
 end $$;
+
+-- Same rule for scans attached to an income or expense row; every other document stays open to staff.
+drop policy authenticated_all on tblscanneddocument;
+create policy documents_finance on tblscanneddocument for all to authenticated
+  using ((expenseid is null and incomeid is null)
+    or exists (select 1 from profiles p where p.id = auth.uid() and (p.role = 'admin' or p.financeaccess)))
+  with check ((expenseid is null and incomeid is null)
+    or exists (select 1 from profiles p where p.id = auth.uid() and (p.role = 'admin' or p.financeaccess)));
 
 -- 2. Last time each user opened each case, for the "Recent cases" list. No audit trigger: view history, not firm data.
 create table case_opens (
