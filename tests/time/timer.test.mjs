@@ -10,18 +10,18 @@ const stopAfter = (ms) => fillFor(stopTimer({ caseId: "90001", startedAt: T0, de
 
 test("key name is ta.timer", () => assert.equal(TIMER_KEY, "ta.timer"));
 
-// The four done-when cases, one test each, driven through start → stop → fill with an injected clock.
-test("guard a: Stop after 3 s fills 0.125 (floor of one eighth)", () => assert.equal(stopAfter(3 * S), "0.125"));
-test("done-when: Stop after 7 min fills 0.125", () => assert.equal(stopAfter(7 * MIN), "0.125"));
-test("guard c: Stop after 40 min fills 0.625 (rounds, not ceil)", () => assert.equal(stopAfter(40 * MIN), "0.625"));
-test("guard b: Stop after 2 h 4 min fills 2.125 (rounds, not floor)", () => assert.equal(stopAfter(2 * H + 4 * MIN), "2.125"));
-test("guard d: step is exactly 0.125 h — 22.5 min → 0.375, 1 h → 1, 1 h 7.5 min → 1.125", () => {
-  assert.deepEqual([roundHours(22.5 * MIN), roundHours(H), roundHours(H + 7.5 * MIN)], ["0.375", "1", "1.125"]);
+// Ticket 11: nearest 0.01 h (36 s), never below 0.01.
+test("guard a: Stop after 3 s fills 0.01 (the floor)", () => assert.equal(stopAfter(3 * S), "0.01"));
+test("done-when: Stop after 7 min fills 0.12", () => assert.equal(stopAfter(7 * MIN), "0.12"));
+test("guard c: Stop after 40 min fills 0.67 (rounds, not floor)", () => assert.equal(stopAfter(40 * MIN), "0.67"));
+test("guard b: Stop after 2 h 4 min fills 2.07 (rounds, not ceil)", () => assert.equal(stopAfter(2 * H + 4 * MIN), "2.07"));
+test("guard d: step is exactly 0.01 h — half a step rounds up, 1 h → 1, 1 h 7.5 min → 1.13", () => {
+  assert.deepEqual([roundHours(54 * S), roundHours(53_999), roundHours(H), roundHours(H + 7.5 * MIN)], ["0.02", "0.01", "1", "1.13"]);
 });
-test("roundHours: 0 ms and negative clock skew still give the 0.125 floor; long runs have no float drift", () => {
-  assert.equal(roundHours(0), "0.125");
-  assert.equal(roundHours(-5 * MIN), "0.125");
-  assert.equal(roundHours(23 * H + 52.5 * MIN), "23.875");
+test("roundHours: 0 ms and negative clock skew still give the 0.01 floor; long runs have no float drift", () => {
+  assert.equal(roundHours(0), "0.01");
+  assert.equal(roundHours(-5 * MIN), "0.01");
+  assert.equal(roundHours(23 * H + 52.5 * MIN), "23.88");
 });
 
 test("formatElapsed: h:mm:ss", () => {
@@ -56,7 +56,7 @@ test("reload mid-run: elapsed counts from the stored startedAt, not from the rel
 });
 test("Stop fills case, firm-local date of the stop, rounded hours and the draft note; stopping twice keeps the first stop", () => {
   const s = stopTimer({ caseId: "90001", startedAt: T0, description: "Reviewed file" }, T0 + 40 * MIN);
-  assert.deepEqual(fillFor(s), { case: "90001", date: firmToday(new Date(T0 + 40 * MIN)), hours: "0.625", description: "Reviewed file" });
+  assert.deepEqual(fillFor(s), { case: "90001", date: firmToday(new Date(T0 + 40 * MIN)), hours: "0.67", description: "Reviewed file" });
   assert.equal(stopTimer(s, T0 + 5 * H), s);
   assert.equal(elapsedMs(s, T0 + 5 * H), 40 * MIN, "a stopped timer no longer ticks");
 });

@@ -81,7 +81,7 @@ function world({ billtype, priced, billid = 900, atty = {}, firm = {}, caption =
     tblbilllines: rowsOf(billid, priced.lines),
   });
 }
-const price = (billType, extra = {}) => priceBill({ billType, billDate: DATE, caseStartDate: "2026-01-02", activity: [], factors: { 1: 1000, 2: 800 }, funds: [], ...extra });
+const price = (billType, extra = {}) => priceBill({ billType, billDate: DATE, caseStartDate: "2026-01-02", activity: [], factors: { 1: 1000, 2: 800 }, separate: [1, 2], funds: [], ...extra });
 const CFG = { letterhead: ["Invented Engineering Co.", "1 Mock Plaza"], taxId: "99-9999999" };
 const money = (c) => (Math.round(c / 100)).toLocaleString("en-US");
 

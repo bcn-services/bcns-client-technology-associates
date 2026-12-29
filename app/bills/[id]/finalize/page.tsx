@@ -37,6 +37,7 @@ export default async function FinalizePage({ params, searchParams }: { params: {
         {data.casetitle ? ` · Case ${bill.billcaseid}: ${data.casetitle}` : ` · Case ${bill.billcaseid}`}
         {bill.billtype ? ` · ${bill.billtype}` : ""} · {bill.billdate}
       </p>
+      {admin && <p className="text-sm"><Link href="/bills/people" className="underline">Billing names and factors</Link></p>}
       {error && <p role="alert" className="text-sm text-red-700">{finalizeErrorMessage(error)}</p>}
       <RecipientAlert alert={data.billingalert} cc={data.billingcc} />
       {data.warnings.map((w) => (

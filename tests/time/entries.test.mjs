@@ -92,7 +92,7 @@ test("guard e: hours 1.0625 (4 decimals) refused with code 'hours', nothing inse
   await assert.rejects(insertEntry(db, LINKED, { ...OK, hours: "1.0625" }), refused("hours"));
   assert.equal(inserts(db).length, 0);
 });
-for (const h of ["24", "0.125", "1.125"]) {
+for (const h of ["24", "0.12", "1.130"]) {
   test(`hours ${h} accepted and inserted`, async () => {
     const db = fakeDb();
     await insertEntry(db, LINKED, { ...OK, hours: h });
@@ -136,15 +136,11 @@ test("unlinked message text is the lane's exact wording", () => {
 });
 
 // (h) hours stored as entered
-test("guard h: '1.5' reaches the insert as exactly '1.5'", async () => {
+test("guard h: '2.13' reaches the insert as exactly '2.13'; a typed 3-decimal value is refused", async () => {
   const db = fakeDb();
-  await insertEntry(db, LINKED, { ...OK, hours: "1.5" });
-  assert.equal(payload(db).acthrs, "1.5");
-});
-test("guard h: '2.125' reaches the insert as exactly '2.125' (not rounded to 2.13 or 2.1)", async () => {
-  const db = fakeDb();
-  await insertEntry(db, LINKED, { ...OK, hours: "2.125" });
-  assert.equal(payload(db).acthrs, "2.125");
+  await insertEntry(db, LINKED, { ...OK, hours: "2.13" });
+  assert.equal(payload(db).acthrs, "2.13");
+  await assert.rejects(insertEntry(fakeDb(), LINKED, { ...OK, hours: "2.125" }), refused("hours"));
 });
 
 test("invalid date refused with code 'date', nothing inserted", async () => {

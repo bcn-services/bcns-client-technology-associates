@@ -3,7 +3,7 @@
 // Units: hours in thousandths, rates and amounts in cents.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { priceBill, lineAmount, summarize, totalLine, creditsForBill, billHours, BillLineError } from "../../lib/bills/lines.ts";
+import { priceBill, timeRows, lineAmount, summarize, totalLine, creditsForBill, billHours, BillLineError } from "../../lib/bills/lines.ts";
 import { defaultRates, personRate, addYears, testimonyFor } from "../../lib/bills/rates.ts";
 
 const base = { billDate: "2026-03-10", caseStartDate: "2025-01-05", activity: [], factors: {}, funds: [] };
@@ -14,6 +14,7 @@ const sheet = {
   ...base,
   billType: "timesheet",
   factors: { 1: 1000, 2: 333 },
+  separate: [1, 2],
   activity: [
     { date: "2026-02-03", description: "Site inspection", hours: 2500, personid: 1 },
     { date: "2026-02-01", description: "File review", hours: 1250, personid: 2 },
@@ -36,17 +37,17 @@ test("retainer: one 'Initial Advance' 4,500 line dated the bill date; prior fund
   });
 });
 
-test("timesheet: credits by date, then one line per activity row by date, then one total per person", () => {
+test("timesheet: credits by date, then each separately billed person: their rows by date and their total", () => {
   // p1: 5.5 h × $435 = 2392.5 → 2,393. p2: $435 × 0.333 = 144.855 → $144.86; 1.25 × 144.86 = 181.075 → 181.
   // Balance: 2393 + 181 − 250 − 1500 = 824.
   assert.deepEqual(priceBill(sheet), {
     lines: [
       L("credit", "2025-01-20", "Check", null, null, null, 25_000),
       L("credit", "2025-02-01", "Retainer", null, null, null, 150_000),
-      L("charge", "2026-02-01", "File review", null, 1250, null, 0),
       L("charge", "2026-02-03", "Site inspection", null, 2500, null, 0),
       L("charge", "2026-02-05", "Report draft", null, 3000, null, 0),
       L("charge", null, "5.5 hrs x $435/hr", 1, 5500, 43_500, 239_300),
+      L("charge", "2026-02-01", "File review", null, 1250, null, 0),
       L("charge", null, "1.25 hrs x $144.86/hr", 2, 1250, 14_486, 18_100),
     ],
     hours: 6750, balance: 82_400, estimated: false,
@@ -132,7 +133,7 @@ test("two years compares the BILL date, not today: an old bill on an old case ke
 
 test("timesheet uses the 2-year standard × factor", () => {
   const p = priceBill({ ...sheet, caseStartDate: "2023-01-01" });
-  assert.deepEqual(p.lines.slice(-2).map((l) => [l.rate, l.amount]), [[47_500, 261_300], [15_818, 19_800]]);
+  assert.deepEqual(p.lines.filter((l) => l.rate !== null).map((l) => [l.rate, l.amount]), [[47_500, 261_300], [15_818, 19_800]]);
   // 5.5 × 475 = 2612.5 → 2,613; 475 × 0.333 = 158.175 → 158.18; 1.25 × 158.18 = 197.725 → 198.
 });
 
@@ -143,9 +144,9 @@ test("testimony map: 435→490, 415→470, 400→450, 375→425, 350→400, 475�
 test("override for one person changes only that person's line", () => {
   const dflt = priceBill(sheet).lines;
   const p = priceBill({ ...sheet, overrides: { 1: 39_900 } });
-  assert.deepEqual(p.lines.at(-2), L("charge", null, "5.5 hrs x $399/hr", 1, 5500, 39_900, 219_500)); // 2194.5 → 2,195
-  assert.deepEqual(p.lines.at(-1), dflt.at(-1));
-  assert.deepEqual(p.lines.slice(0, -2), dflt.slice(0, -2));
+  const want = [...dflt];
+  want[4] = L("charge", null, "5.5 hrs x $399/hr", 1, 5500, 39_900, 219_500); // 2194.5 → 2,195
+  assert.deepEqual(p.lines, want);
   assert.equal(p.balance, 219_500 + 18_100 - 175_000);
 });
 
@@ -185,10 +186,10 @@ test("person with no billingfactor row: billed as no-person time at standard rat
     { kind: "unknown-person", personid: 2, hours: 1250 },
     { kind: "unknown-person", personid: 9, hours: 500 },
   ]);
-  // 1.25 + 0.5 + 0.25 = 2 hrs at $435 → $870; person 1 unchanged at 5.5 hrs → $2,393.
-  assert.deepEqual(p.lines.slice(-2), [
-    L("charge", null, "5.5 hrs x $435/hr", 1, 5500, 43_500, 239_300),
+  // 1.25 + 0.5 + 0.25 = 2 hrs at $435 → $870; person 1 unchanged at 5.5 hrs → $2,393. The shared line prints first.
+  assert.deepEqual(p.lines.filter((l) => l.rate !== null), [
     L("charge", null, "2 hrs x $435/hr", null, 2000, 43_500, 87_000),
+    L("charge", null, "5.5 hrs x $435/hr", 1, 5500, 43_500, 239_300),
   ]);
   assert.ok(p.lines.every((l) => l.personid !== 9 && l.personid !== 2));
   assert.equal(p.balance, 239_300 + 87_000 - 175_000);
@@ -257,4 +258,44 @@ test("billHours: thousandths rounded half-up to hundredths for numeric(8,2)", ()
   assert.equal(billHours(4), 0);
   assert.equal(billHours(0), 0);
   assert.throws(() => billHours(6125.5), RangeError);
+});
+
+// Ticket 3/8: everyone not billed separately is scaled by factor and shares one line at the standard rate.
+const lump = {
+  ...base, billType: "timesheet", factors: { 1: 1000, 2: 500, 3: 500 }, funds: [],
+  activity: [
+    { id: 1, date: "2026-02-01", description: "Call", hours: 1000, personid: 1 },
+    { id: 2, date: "2026-02-02", description: "Scene visit", hours: 3000, personid: 2 },
+    { id: 3, date: "2026-02-03", description: "Lab test", hours: 2000, personid: 3 },
+  ],
+};
+
+test("lump: factor 0.500, 3.00 h prints 1.50 h at the full rate, on one total with personid null", () => {
+  const p = priceBill({ ...lump, factors: { 1: 1000, 2: 500, 3: 1000 } });
+  assert.deepEqual(p.lines.map((l) => [l.description, l.hours, l.personid]), [
+    ["Call", 1000, null], ["Scene visit", 1500, null], ["Lab test", 2000, null], ["4.5 hrs x $435/hr", 4500, null],
+  ]);
+  assert.equal(p.balance, 195_800); // 4.5 × 435 = 1957.5 → 1,958
+});
+
+test("separate: hours unscaled, own rows and total at standard × factor, after the shared line; override applies", () => {
+  const p = priceBill({ ...lump, separate: [3], overrides: { 3: 20_000 } });
+  assert.deepEqual(p.lines.map((l) => [l.description, l.hours, l.rate, l.personid]), [
+    ["Call", 1000, null, null], ["Scene visit", 1500, null, null], ["2.5 hrs x $435/hr", 2500, 43_500, null],
+    ["Lab test", 2000, null, null], ["2 hrs x $200/hr", 2000, 20_000, 3],
+  ]);
+});
+
+test("rounding: each record rounds half-up to 0.01 h, then the total sums the printed hours", () => {
+  const p = priceBill({ ...lump, factors: { 2: 333 }, activity: [1, 2, 3].map((id) => ({ id, date: "2026-02-01", description: "a", hours: 1000, personid: 2 })) });
+  assert.deepEqual(p.lines.map((l) => l.hours), [330, 330, 330, 990]);
+  assert.equal(timeRows({ ...lump, factors: { 1: 500 }, activity: [{ date: "2026-02-01", description: "a", hours: 10, personid: 1 }] })[0].billed, 10);
+});
+
+test("invoice line numbers: same number → one line, earliest date, descriptions once, billed hours summed", () => {
+  const activity = [...lump.activity, { id: 4, date: "2026-02-04", description: "Call", hours: 500, personid: 1 }];
+  const p = priceBill({ ...lump, activity, lineNo: { 1: 1, 2: 1, 3: 3, 4: 1 } });
+  assert.deepEqual(p.lines.map((l) => [l.linedate, l.description, l.hours]), [
+    ["2026-02-01", "Call; Scene visit", 3000], ["2026-02-03", "Lab test", 1000], [null, "4 hrs x $435/hr", 4000],
+  ]);
 });

@@ -93,18 +93,18 @@ const post = async (db, f, role) => {
   return d.redirects;
 };
 
-test("timesheet bill: 1.500 + 0.500 → billhours 2.000, notice 1st, filename -0, rows claimed, case unbilled 0.000", async () => {
+test("timesheet bill: 1.500 + 0.500 → billhours 2.00, notice 1st, filename -0, rows claimed, case unbilled 0.00", async () => {
   const db = world([act(1, "1.500"), act(2, "0.500"), act(3, "4.000", { actcaseid: 1 })]);
   assert.deepEqual(await post(db, form({}, [1, 2])), ["/bills/990700"]);
   assert.equal(db.tables.tblbills.length, 1);
   const b = db.tables.tblbills[0];
-  assert.equal(b.billhours, "2.000");
+  assert.equal(b.billhours, "2.00");
   assert.equal(b.billnotice, "1st");
   assert.equal(b.billbalance, "450.00");
   assert.equal(b.billfilename, "Bill990600 Flood 2026 09 12-0");
   for (const id of [1, 2]) assert.deepEqual(db.tables.tblactivity.find((r) => r.actid === id), act(id, id === 1 ? "1.500" : "0.500", { actbilled: true, actbillid: 990700 }));
   assert.equal(db.tables.tblactivity.find((r) => r.actid === 3).actbilled, false);
-  assert.equal(unbilledHours(await listCaseTime(db, 990600)), "0.000");
+  assert.equal(unbilledHours(await listCaseTime(db, 990600)), "0.00");
   // the write statement carries the guard
   const upd = db.calls.filter((c) => c[0] === "tblactivity").map((c) => c.slice(1, 3));
   assert.ok(JSON.stringify(upd).includes('["update",{"actbilled":true,"actbillid":990700}],["in","actid"],["eq","actbilled"],["is","actbillid"],["select","actid"]'));
@@ -117,10 +117,10 @@ test("second bill the same day on the case gets -1", async () => {
   assert.equal(db.tables.tblbills.at(-1).billfilename, "Bill990600 Flood 2026 09 12-1");
 });
 
-test("retainer with nothing checked → billhours 0.000 and no tblactivity write", async () => {
+test("retainer with nothing checked → billhours 0.00 and no tblactivity write", async () => {
   const db = world([act(1, "1.500")]);
   assert.deepEqual(await post(db, form({ billtype: "retainer", billbalance: "-25.10" })), ["/bills/990700"]);
-  assert.equal(db.tables.tblbills[0].billhours, "0.000");
+  assert.equal(db.tables.tblbills[0].billhours, "0.00");
   assert.equal(db.tables.tblbills[0].billbalance, "-25.10");
   assert.equal(db.calls.some((c) => c[0] === "tblactivity"), false);
   assert.deepEqual(db.tables.tblactivity, [act(1, "1.500")]);
@@ -129,7 +129,7 @@ test("retainer with nothing checked → billhours 0.000 and no tblactivity write
 test("a typed hours/total field is ignored — hours come from the DB rows", async () => {
   const db = world([act(1, "1.500")]);
   await post(db, form({ billhours: "99", hours: "99", total: "99" }, [1]));
-  assert.equal(db.tables.tblbills[0].billhours, "1.500");
+  assert.equal(db.tables.tblbills[0].billhours, "1.50");
 });
 
 test("stale: a checked row billed elsewhere after the form loaded → error=stale, no bill, other row still unbilled", async () => {
@@ -186,7 +186,7 @@ test("form: timesheet default checks every unbilled row; one 'Unbilled hours' te
   assert.equal([...html.matchAll(/type="checkbox" name="actid"[^>]*checked=""/g)].length, 2);
   assert.doesNotMatch(html, /value="3"/);
   assert.equal(html.match(/unbilled hours/gi).length, 1);
-  assert.match(html, /Unbilled hours: <span[^>]*>2\.000<\/span>/);
+  assert.match(html, /Unbilled hours: <span[^>]*>2\.00<\/span>/);
   assert.equal([...html.matchAll(/<label[^>]*>[^<]*balance/gi)].length, 1);
   assert.equal([...html.matchAll(/<button/g)].length, 1);
   assert.match(html, /<button[^>]*>Create bill<\/button>/);

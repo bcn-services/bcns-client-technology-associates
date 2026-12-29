@@ -66,7 +66,7 @@ export function NewBillForm({ data, action, error }: {
               <label key={r.actid} data-testid="bill-row" className="flex gap-2 text-sm">
                 <input type="checkbox" name="actid" value={r.actid} checked={checked.has(r.actid)} onChange={() => toggle(r.actid)} />
                 <span>{r.actdate}</span>
-                <span>{r.initials || "—"}</span>
+                <span>{r.initials || "unknown person"}</span>
                 <span className="flex-1">{r.actdescription}</span>
                 <span className="tabular-nums">{fmtHours(thousandths(r.acthrs))}</span>
               </label>
