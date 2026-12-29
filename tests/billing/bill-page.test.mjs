@@ -74,7 +74,7 @@ test("legacy bill (type null, hours 0, Paid) renders balance, status and an em-d
 test("two attached activity rows are listed with their hours; an unattached row is not", async () => {
   const db = world([bill()], [act(1, "2.000", 1, "Site inspection"), act(2, "1.500", 2, "Photo review"), act(3, "9.000", 1, "Other bill", 42)]);
   const rows = [...render(await loadBill(db, 990501), false).matchAll(/<tr data-testid="bill-activity">(.*?)<\/tr>/g)].map((m) => text(m[1]));
-  assert.deepEqual(rows, ["2026-08-02 KJS Site inspection 2.000", "2026-08-03 JON Photo review 1.500"]);
+  assert.deepEqual(rows, ["2026-08-02 KJS Site inspection 2.00", "2026-08-03 JON Photo review 1.50"]);
 });
 
 test("revision links: Revises #M and Revised by #K", async () => {

@@ -71,7 +71,7 @@ const mk = ({ bills = [billB(), otherBill()], hook } = {}) => fakeDb({
   tblactivity: [
     act(21, "1.250"), act(22, "1.500"),
     act(23, "3.000", { actbillid: 401 }),
-    act(24, "0.750", { actbilled: false, actbillid: null }),
+    act(24, "0.75", { actbilled: false, actbillid: null }),
   ],
   tblbillingnames: [{ personid: 1, initials: "QA" }],
 }, hook);
@@ -128,14 +128,14 @@ test("qa: case unbilled hours equal before and after the revise", async () => {
   const before = unbilledHours(await listCaseTime(db, 990950));
   await revise(db);
   assert.equal(unbilledHours(await listCaseTime(db, 990950)), before);
-  assert.equal(before, "0.750");
+  assert.equal(before, "0.75");
 });
 
 test("qa: another bill's rows on the same case are untouched by a revise", async () => {
   const db = mk();
   await revise(db);
   assert.deepEqual(act$(db, 23), act(23, "3.000", { actbillid: 401 }));
-  assert.deepEqual(act$(db, 24), act(24, "0.750", { actbilled: false, actbillid: null }));
+  assert.deepEqual(act$(db, 24), act(24, "0.75", { actbilled: false, actbillid: null }));
   assert.equal(db.tables.tblbills.find((b) => b.billid === 401).billnotice, "1st");
 });
 

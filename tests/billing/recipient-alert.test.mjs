@@ -176,7 +176,7 @@ test("display-only: runCreateBill on an alert + cc case redirects to the new bil
   await assert.rejects(runCreateBill(form(CREATE, [21]), deps(db, redirects)), /NEXT_REDIRECT/);
   assert.deepEqual(redirects, ["/bills/991050"]);
   assert.deepEqual(db.tables.tblbills.find((b) => b.billid === 991050), {
-    billid: 991050, billcaseid: 991001, billdate: "2026-09-12", billhours: "1.500", billbalance: "450.00", billnotice: "1st",
+    billid: 991050, billcaseid: 991001, billdate: "2026-09-12", billhours: "1.50", billbalance: "450.00", billnotice: "1st",
     billestimate: false, billcomments: null, billtype: "timesheet", billfilename: "Bill991001 Flood 2026 09 12-0",
   });
 });

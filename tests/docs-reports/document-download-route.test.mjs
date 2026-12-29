@@ -165,6 +165,25 @@ test("a document attached to an expense (no caseid) opens; a case scope or no ow
   assert.equal((await get(9)).status, 404, "no case and no other owner is still not-found");
 });
 
+test("without financeAccess an expense or income document answers exactly like a missing one", async (t) => {
+  t.after(() => { session.state.financeAccess = true; delete process.env.LEGACY_DOCS_DIR; });
+  let reached = false;
+  setup({ adapter: { getSignedUrl: async () => { reached = true; return SIGNED; } } });
+  dbclient.state.db = fakeDb({ tblscanneddocument: [legacyRow({ id: 8, expenseid: 44 }), { ...DOCS[0], id: 9, caseid: null, incomeid: 4 }, { ...DOCS[0], id: 10, expenseid: 44 }] });
+  process.env.LEGACY_DOCS_DIR = LEGACY_DIR;
+  session.state.financeAccess = false;
+  const missing = await get(999);
+  const want = [missing.status, await missing.text()];
+  for (const [id, qs] of [[8, ""], [8, "?case=101"], [9, ""], [10, "?case=101"]]) {
+    const res = await get(id, qs);
+    assert.deepEqual([res.status, await res.text()], want, `doc ${id}${qs}`);
+    assert.ok(!res.headers.get("location") && !res.headers.get("content-disposition"));
+  }
+  assert.equal(reached, false);
+  session.state.financeAccess = true;
+  assert.equal((await get(9)).status, 302);
+});
+
 test("a legacy name that tries to leave the folder is a 404, never a file", async (t) => {
   t.after(() => { delete process.env.LEGACY_DOCS_DIR; });
   legacySetup([legacyRow({ filename: "../outside/secret.txt" })]);

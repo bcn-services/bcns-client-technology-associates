@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import { onlyForbidden } from "@/lib/auth/users";
@@ -19,7 +20,7 @@ export default async function UsersPage() {
 
   const db = createServerClient();
   const [{ data: profiles, error }, { data: billingRows, error: billingError }] = await Promise.all([
-    db.from("profiles").select("id, email, role, personid").order("email"),
+    db.from("profiles").select("id, email, role, personid, financeaccess").order("email"),
     // Legitimately empty until the migration lane loads tblbillingnames.
     db.from("tblbillingnames").select("personid, initials").order("initials"),
   ]);
@@ -32,6 +33,9 @@ export default async function UsersPage() {
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <h1 className="text-xl font-semibold">Users</h1>
+      <p className="text-sm">
+        <Link href="/bills/people" className="underline">Billing people and rates</Link>
+      </p>
       <CreateUserForm />
       <table className="w-full text-left text-sm">
         <thead className="border-b border-slate-200 text-slate-600">
@@ -49,7 +53,7 @@ export default async function UsersPage() {
               <td className="py-2">{p.role}</td>
               <td className="py-2">{p.personid == null ? "" : initials.get(p.personid) ?? ""}</td>
               <td className="py-2">
-                <RowControls userId={p.id} email={p.email} role={p.role} personid={p.personid} billing={billing} />
+                <RowControls userId={p.id} email={p.email} role={p.role} personid={p.personid} billing={billing} financeaccess={p.financeaccess} />
               </td>
             </tr>
           ))}

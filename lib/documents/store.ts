@@ -32,6 +32,17 @@ const OWNER_COLS = `${COLS}, expenseid, incomeid, inquiryid, billid, servauthid`
 /** A case-less row is still a real document when it is attached to some other record. */
 const hasOtherOwner = (r: DocRow): boolean => [r.expenseid, r.incomeid, r.inquiryid, r.billid, r.servauthid].some((v) => v != null);
 
+/** Who is reading. Expense and income documents need `financeAccess === true`; anything else is refused. */
+type Reader = Pick<Session, "role" | "financeAccess">;
+
+/**
+ * Without finance access, a row tied to an expense or income does not exist: filtered in the query, so limits
+ * count only visible rows and a refused download is the same "notfound" as a missing one.
+ */
+function visibleTo<Q extends { is(column: string, value: null): Q }>(session: Reader | null, query: Q): Q {
+  return session?.financeAccess === true ? query : query.is("expenseid", null).is("incomeid", null);
+}
+
 /** Upload cap. A module constant, not an env var: lib/env.ts is the only process.env reader. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 /** Signed-URL lifetime for a download hop. lib/storage.ts clamps anything above 900s. */
@@ -92,20 +103,20 @@ export const documentKey = (caseId: number, token: string): string => `cases/${c
 export const isLegacyFile = (f: string | null | undefined): boolean => !!f && !f.startsWith("cases/");
 
 /** One case's documents, newest first. Authorized before the query; every row re-checked after it. */
-export async function listCaseDocuments(db: Db, session: Pick<Session, "role"> | null, caseId: number): Promise<DocRow[]> {
+export async function listCaseDocuments(db: Db, session: Reader | null, caseId: number): Promise<DocRow[]> {
   assertDocumentAccess(session, caseId);
   // ponytail: one unpaged read (PostgREST max-rows 1000) — page it if a case ever passes 1000 documents
-  const { data, error } = await db.from("tblscanneddocument").select(COLS).eq("caseid", caseId).order("id", { ascending: false });
+  const { data, error } = await visibleTo(session, db.from("tblscanneddocument").select(COLS).eq("caseid", caseId)).order("id", { ascending: false });
   if (error) throw new Error(`tblscanneddocument case read: ${error.message}`);
   // The .eq() is the case filter; this re-check means a driver or view that ignored
   // it still cannot leak another case's row into a list the panel trusts.
   return ((data ?? []) as DocRow[]).filter((r) => r.caseid === caseId);
 }
 
-/** The `/documents` index: every document, newest first. Any signed-in role. */
-export async function listAllDocuments(db: Db, session: Pick<Session, "role"> | null, limit = 500): Promise<DocRow[]> {
+/** The `/documents` index: every document the reader may see, newest first. */
+export async function listAllDocuments(db: Db, session: Reader | null, limit = 500): Promise<DocRow[]> {
   if (!session) throw new DocumentError("auth");
-  const { data, error } = await db.from("tblscanneddocument").select(COLS).order("id", { ascending: false }).limit(limit);
+  const { data, error } = await visibleTo(session, db.from("tblscanneddocument").select(COLS)).order("id", { ascending: false }).limit(limit);
   if (error) throw new Error(`tblscanneddocument read: ${error.message}`);
   return (data ?? []) as DocRow[];
 }
@@ -115,14 +126,14 @@ export async function listAllDocuments(db: Db, session: Pick<Session, "role"> | 
  * is read back from the database and authorized against — a caseid in the request
  * is only ever passed as `scope`, which can narrow and never grant.
  */
-export async function loadDocument(db: Db, session: Pick<Session, "role"> | null, docId: number, scope?: number | null): Promise<DocRow> {
+export async function loadDocument(db: Db, session: Reader | null, docId: number, scope?: number | null): Promise<DocRow> {
   if (!Number.isSafeInteger(docId) || docId <= 0) throw new DocumentError("notfound");
-  const { data, error } = await db.from("tblscanneddocument").select(OWNER_COLS).eq("id", docId).maybeSingle();
+  const { data, error } = await visibleTo(session, db.from("tblscanneddocument").select(OWNER_COLS).eq("id", docId)).maybeSingle();
   if (error) throw new Error(`tblscanneddocument read: ${error.message}`);
   if (!data) throw new DocumentError("notfound");
   const row = data as DocRow;
-  // Documents attached to an expense/income/inquiry/bill have no case: any signed-in role may open them
-  // (same model as cases), but a case scope can only ever match a case, so it refuses them.
+  // Documents attached to an expense/income/inquiry/bill have no case: any signed-in reader who got the row may
+  // open it, but a case scope can only ever match a case, so it refuses them.
   if (row.caseid == null && hasOtherOwner(row)) {
     if (!session) throw new DocumentError("auth");
     if (scope != null) throw new DocumentError("notfound");

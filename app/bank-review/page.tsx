@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { DEFAULT_ACCOUNT, importErrorMessage, resultLine } from "@/lib/bank-import/import";
@@ -16,7 +16,7 @@ const usd = (v: number | string) => String(v).replace(/^-/, "");
 
 /** Bank review: upload a BoA CSV export into bank_transactions, then confirm each into a cleared expense. */
 export default async function BankReviewPage({ searchParams }: { searchParams: Params }) {
-  await requireSession();
+  await requireFinance();
   const importError = first(searchParams.importerror);
   const detail = first(searchParams.importdetail);
   const [imported, already, credits] = ["imported", "already", "credits"].map((k) => count(first(searchParams[k])));

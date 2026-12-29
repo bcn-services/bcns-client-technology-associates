@@ -7,6 +7,7 @@ import {
   createStaffUser,
   deactivateUser,
   setBillingPerson,
+  setFinanceAccess,
   setUserRole,
   onlyForbidden,
   type AdminClient,
@@ -48,6 +49,11 @@ export async function setRoleAction(_prev: ManageState, formData: FormData): Pro
 export async function setBillingPersonAction(_prev: ManageState, formData: FormData): Promise<ManageState> {
   if (!(await requireSession("admin").catch(onlyForbidden))) return ADMINS_ONLY;
   return done(await setBillingPerson(createServerClient(), field(formData, "userId"), field(formData, "personid")));
+}
+
+export async function setFinanceAccessAction(_prev: ManageState, formData: FormData): Promise<ManageState> {
+  if (!(await requireSession("admin").catch(onlyForbidden))) return ADMINS_ONLY;
+  return done(await setFinanceAccess(createServerClient(), field(formData, "userId"), field(formData, "financeaccess") === "on"));
 }
 
 export async function deactivateAction(_prev: ManageState, formData: FormData): Promise<ManageState> {

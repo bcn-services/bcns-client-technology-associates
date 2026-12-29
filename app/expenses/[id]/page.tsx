@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { listActiveTypes } from "@/lib/expenses/types";
@@ -14,7 +14,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /** Edit one expense. Unknown id → 404. No delete control, by rule. */
 export default async function ExpensePage({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
-  await requireSession();
+  await requireFinance();
   if (!/^\d{1,9}$/.test(params.id)) notFound();
   const id = Number(params.id);
   const db = createServerClient() as unknown as Db;

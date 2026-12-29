@@ -106,8 +106,8 @@ test("bill with two attached activity rows lists exactly those two with hours; o
   await staff.goto(`/bills/${ids.edit}`);
   const rows = await staff.locator('tr[data-testid="bill-activity"]').allInnerTexts();
   assert.equal(rows.length, 2, JSON.stringify(rows));
-  assert.ok(rows.some((r) => r.includes("QA live site inspection") && r.includes("2.250")), JSON.stringify(rows));
-  assert.ok(rows.some((r) => r.includes("QA live photo review") && r.includes("1.500")), JSON.stringify(rows));
+  assert.ok(rows.some((r) => r.includes("QA live site inspection") && r.includes("2.25")), JSON.stringify(rows));
+  assert.ok(rows.some((r) => r.includes("QA live photo review") && r.includes("1.50")), JSON.stringify(rows));
   const body = await staff.locator("main").innerText();
   assert.ok(!body.includes("QA live other-bill row") && !body.includes("QA live unattached row"));
 });

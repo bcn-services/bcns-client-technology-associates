@@ -241,3 +241,16 @@ export async function setBillingPerson(db: Db, targetId: string | null | undefin
   if (!upd.data?.length) return refuse("That account was not found.");
   return { ok: true, message: personid === null ? "Billing person cleared." : "Billing person set." };
 }
+
+/** The "Can see income & expenses" tick. Admins always have it, so only a staff row is ever written. */
+export async function setFinanceAccess(db: Db, targetId: string | null | undefined, allowed: boolean): Promise<ManageResult> {
+  if (!targetId) return refuse("Missing account id — nothing was changed.");
+  const row = await loadProfile(db, targetId);
+  if (!row) return refuse("That account was not found or could not be read.");
+  if (row.role !== "staff") return refuse("Admins can always see income and expenses.");
+  // Conditional on the role we read, so a concurrent change is not silently overwritten.
+  const upd = await db.from("profiles").update({ financeaccess: allowed }).eq("id", row.id).eq("role", row.role).select("id");
+  if (upd.error) return refuse("Could not change finance access. Nothing was changed.");
+  if (!upd.data?.length) return refuse(CHANGED);
+  return { ok: true, message: `${row.email} ${allowed ? "can now" : "can no longer"} see income and expenses.` };
+}
