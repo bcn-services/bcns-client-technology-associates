@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth/session";
-import { SECTIONS } from "@/lib/auth/sections";
+import { sectionsFor } from "@/lib/auth/sections";
 
 export default async function HomePage() {
   const session = await getSession().catch(() => null);
@@ -28,7 +28,7 @@ export default async function HomePage() {
         </form>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {SECTIONS.map((s) => (
+        {sectionsFor(session).map((s) => (
           <li key={s.href}>
             <Link
               href={s.href}

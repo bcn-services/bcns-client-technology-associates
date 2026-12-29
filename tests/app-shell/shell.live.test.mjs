@@ -16,7 +16,7 @@ const STAFF_EMAIL = process.env.E2E_EMAIL ?? "staff@example.test";
 const STAFF_PASSWORD = process.env.E2E_PASSWORD ?? "password";
 const ADMIN_EMAIL = `shell-admin-${randomUUID().slice(0, 8)}@example.test`;
 const ADMIN_PASSWORD = `pw-${randomUUID()}`;
-const SECTIONS = ["/cases", "/time", "/bills", "/expenses", "/funds", "/bank-review", "/documents", "/reports", "/dashboard"];
+const SECTIONS = ["/cases", "/cases/lists/work-status", "/time", "/bills", "/expenses", "/funds", "/bank-review", "/documents", "/reports", "/dashboard"];
 
 let up = false;
 try {
@@ -67,7 +67,7 @@ function assertShell(html, email, role) {
   assert.ok(html.includes('action="/signout"'), "sign-out form missing");
 }
 
-test("staff: header shows email, role, nine sections + /account; /users absent from raw HTML", { skip }, async () => {
+test("staff: header shows email, role, ten sections + /account; /users absent from raw HTML", { skip }, async () => {
   const { ctx } = await signIn(STAFF_EMAIL, STAFF_PASSWORD);
   const res = await ctx.request.get(`${BASE}/`);
   assert.equal(res.status(), 200);

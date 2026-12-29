@@ -1,13 +1,18 @@
 import "./print.css";
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
+import { firmToday } from "@/lib/cases/presets";
+import { reportYears } from "@/lib/reports/years";
 import {
   MONTHS,
   PRESETS,
   findPreset,
+  isRange,
   isRangeFor,
+  requestedRange,
   runPreset,
+  yearOf,
   type Preset,
   type PresetResult,
   type Range,
@@ -209,18 +214,26 @@ function Results({ result }: { result: PresetResult }) {
 }
 
 /**
- * Read-only reports. A native GET form: each preset button submits `?start=&end=&preset=`, the server
- * runs that row's engine and renders into the one `report-results` panel. No query logic lives here.
+ * Read-only reports. A native GET form: each preset button submits `?start=&end=&preset=` (the yearly rollups
+ * submit `?year=`), the server runs that row's engine and renders into the one `report-results` panel.
  */
 export default async function ReportsPage({ searchParams }: { searchParams: Params }) {
-  const range: Range = { start: first(searchParams.start), end: first(searchParams.end) };
+  // Awaited before any query: nothing is read for someone without finance access.
+  await requireFinance();
+  const submitted: Range = { start: first(searchParams.start), end: first(searchParams.end) };
   const preset = findPreset(first(searchParams.preset));
+  const today = firmToday(new Date());
+  const range = preset ? requestedRange(preset, { ...submitted, year: first(searchParams.year) }, today) : submitted;
   const ready = preset != null && isRangeFor(preset, range);
-  // Session check and the read run together (saves the auth round trip); nothing renders unless requireSession resolves.
-  const [, result] = await Promise.all([
-    requireSession(),
-    ready ? runPreset(createServerClient() as unknown as Db, preset, range) : Promise.resolve(null),
+  const yearly = preset?.engine === "matrix";
+  const db = () => createServerClient() as unknown as Db;
+  const [result, years] = await Promise.all([
+    ready ? runPreset(db(), preset, range) : Promise.resolve(null),
+    yearly ? reportYears(db(), today) : Promise.resolve([]),
   ]);
+  const year = yearly && ready ? yearOf(range) : Number(today.slice(0, 4));
+  // Hidden on a yearly report so switching to a range report keeps the dates, unless another year was picked.
+  const kept = isRange(submitted) && yearOf(submitted) === year ? submitted : { start: `${year}-01-01`, end: `${year}-12-31` };
   const problem = preset == null ? "Pick a date range, then choose a report." : "Enter a real start and end date, with the start on or before the end.";
 
   return (
@@ -228,8 +241,23 @@ export default async function ReportsPage({ searchParams }: { searchParams: Para
       <h1 className="text-xl font-semibold" data-print="hide">Reports</h1>
       <form method="get" className="space-y-3" data-print="hide">
         <div className="flex flex-wrap items-end gap-3 text-sm">
-          <label className="flex flex-col">Start date<input name="start" type="date" defaultValue={range.start} className="rounded border px-2 py-1" /></label>
-          <label className="flex flex-col">End date<input name="end" type="date" defaultValue={range.end} className="rounded border px-2 py-1" /></label>
+          {yearly ? (
+            <>
+              <label className="flex flex-col">
+                Year
+                <select key={year} name="year" defaultValue={year} className="rounded border px-2 py-1">
+                  {(years.includes(year) ? years : [...years, year].sort((a, b) => b - a)).map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </label>
+              <input type="hidden" name="start" value={kept.start} />
+              <input type="hidden" name="end" value={kept.end} />
+            </>
+          ) : (
+            <>
+              <label className="flex flex-col">Start date<input key={range.start} name="start" type="date" defaultValue={range.start} className="rounded border px-2 py-1" /></label>
+              <label className="flex flex-col">End date<input key={range.end} name="end" type="date" defaultValue={range.end} className="rounded border px-2 py-1" /></label>
+            </>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p: Preset) => (
@@ -257,7 +285,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Para
             <a
               data-testid="report-export"
               data-print="hide"
-              href={`/reports/export?start=${encodeURIComponent(range.start)}&end=${encodeURIComponent(range.end)}&preset=${encodeURIComponent(preset.key)}`}
+              href={`/reports/export?${yearly ? `year=${year}` : `start=${encodeURIComponent(range.start)}&end=${encodeURIComponent(range.end)}`}&preset=${encodeURIComponent(preset.key)}`}
               className="rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100"
             >
               Export to Excel

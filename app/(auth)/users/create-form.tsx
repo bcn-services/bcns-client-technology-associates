@@ -30,7 +30,7 @@ export function CreateUserForm() {
       )}
       {state?.ok && state.password === null && (
         <p role="status" className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm">
-          Reactivated <strong>{state.email}</strong> as staff. They sign in with their existing password.
+          Reactivated <strong>{state.email}</strong> as staff. They sign in with their existing password. They cannot see income and expenses until you turn it on below.
         </p>
       )}
       {state?.ok && state.password !== null && (
@@ -41,6 +41,7 @@ export function CreateUserForm() {
           <p>
             <code data-testid="temp-password" className="text-base">{state.password}</code>
           </p>
+          <p>They cannot see income and expenses until you turn it on below.</p>
         </div>
       )}
     </section>

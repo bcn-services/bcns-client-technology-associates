@@ -40,6 +40,16 @@ export const isRangeFor = (p: Preset, r: Range): boolean => isRange(r) && (p.eng
 /** The standalone yearly rollups are per-calendar-year reports: the year is the one the range opens in. */
 export const yearOf = (r: Range): number => Number(r.start.slice(0, 4));
 
+/**
+ * The range a `/reports` request asks for. The two yearly rollups take `?year=`; an older `?start=&end=` link
+ * still works for them, and with neither they open on the current year. Junk gives a range `isRange` refuses.
+ */
+export function requestedRange(p: Preset, q: Range & { year: string }, today: string): Range {
+  if (p.engine !== "matrix") return { start: q.start, end: q.end };
+  const y = q.year || (q.start || q.end ? "" : today.slice(0, 4));
+  return y ? { start: `${y}-01-01`, end: `${y}-12-31` } : { start: q.start, end: q.end };
+}
+
 /** The engine a row runs, paired with the parameters that engine's signature takes. */
 type Spec =
   | { engine: "expenseDetail"; params: (r: Range) => DetailFilter }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
 import { getSession, type Session } from "@/lib/auth/session";
-import { SECTIONS } from "@/lib/auth/sections";
+import { sectionsFor } from "@/lib/auth/sections";
 import { RunningIndicator } from "@/app/time/running-indicator";
 
 export const metadata: Metadata = {
@@ -33,7 +33,7 @@ function Header({ session }: { session: Session }) {
           Technology Associates
         </Link>
         <nav aria-label="Main" className="flex flex-1 flex-wrap gap-1">
-          {SECTIONS.map((s) => (
+          {sectionsFor(session).map((s) => (
             <Link key={s.href} href={s.href} className={navLink}>
               {s.label}
             </Link>

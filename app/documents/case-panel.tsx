@@ -12,7 +12,7 @@ import { UploadForm } from "./upload-form";
 export async function CaseDocumentsPanel({ caseId, db, session, storageReady }: {
   caseId: number;
   db?: Db;
-  session?: Pick<Session, "role">;
+  session?: Pick<Session, "role" | "financeAccess">;
   storageReady?: boolean;
 }) {
   const s = session ?? (await requireSession());

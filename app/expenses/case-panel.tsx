@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
+import { getSession, type Session } from "@/lib/auth/session";
 import { listExpenses, type ExpenseList } from "@/lib/expenses/list";
 
 // Case-page selector traps: exactly one heading matching /expenses/i (journey 01); no buttons, no labelled inputs.
 
 /** Loads the case's expenses (listExpenses, case filter only); a failed read renders a note instead. */
-export async function CaseExpensesPanel({ caseId, db }: { caseId: number; db?: Db }) {
+export async function CaseExpensesPanel({ caseId, db, session }: { caseId: number; db?: Db; session?: Pick<Session, "financeAccess"> | null }) {
+  // The check lives here, not on the case page: no finance access means no read and nothing rendered.
+  const who = session === undefined ? await getSession().catch(() => null) : session;
+  if (!who?.financeAccess) return null;
   const d = db ?? (createServerClient() as unknown as Db);
   const list = await listExpenses(d, { caseId, month: null }).catch((e) => { console.error("case expenses read:", e); return null; });
   return <CaseExpensesView caseId={caseId} list={list} />;

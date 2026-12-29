@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import type { Db } from "@/lib/time/entries";
 import { FUNDS_FIELDS, fundsErrorMessage, loadFunds, rowValues, type FundsValues } from "@/lib/funds/save";
@@ -16,7 +16,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /** One funds record: "Income recorded" after a save, every field in an edit form. Later sections go below the form. */
 export default async function FundsPage({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
-  const session = await requireSession();
+  const session = await requireFinance();
   const error = first(searchParams.error);
   const id = /^-?\d{1,9}$/.test(params.id) ? Number(params.id) : 0;
   const db = createServerClient() as unknown as Db;

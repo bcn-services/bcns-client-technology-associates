@@ -32,9 +32,10 @@ const EXPENSES = [
   exp(13, DECOY, "888.88", { expdscr: "Decoy vendor" }),
 ];
 const TYPES = [{ exptypeid: 7, exptype: "Filing fee" }];
+const OK = { financeAccess: true };
 
-const fundsHtml = async (tables = { tblfundsrcvd: FUNDS.map((r) => ({ ...r })) }) => renderToStaticMarkup(await CaseFundsPanel({ caseId: CASE, db: fakeDb(tables) }));
-const expHtml = async () => renderToStaticMarkup(await CaseExpensesPanel({ caseId: CASE, db: fakeDb({ tblexpenses: EXPENSES.map((r) => ({ ...r })), tblexptype: TYPES }) }));
+const fundsHtml = async (tables = { tblfundsrcvd: FUNDS.map((r) => ({ ...r })) }) => renderToStaticMarkup(await CaseFundsPanel({ caseId: CASE, db: fakeDb(tables), session: OK }));
+const expHtml = async () => renderToStaticMarkup(await CaseExpensesPanel({ caseId: CASE, session: OK, db: fakeDb({ tblexpenses: EXPENSES.map((r) => ({ ...r })), tblexptype: TYPES }) }));
 
 test("funds panel lists only this case's rows (decoy case absent), reversal row included with a negative-id link", async () => {
   const h = await fundsHtml();
@@ -80,5 +81,15 @@ test("case-page selector traps: one heading each, no buttons, no inputs, no 'bil
   for (const [h, name] of [[await fundsHtml(), "Income received"], [await expHtml(), "Expenses"]]) {
     assert.deepEqual([...h.matchAll(/<h\d[^>]*>([^<]*)</g)].map((m) => m[1]), [name]);
     assert.ok(!/<button|<input|<select/.test(h) && !/billed/i.test(text(h)));
+  }
+});
+
+test("no finance access: each panel renders nothing and reads nothing", async () => {
+  for (const session of [{ financeAccess: false }, {}, null]) {
+    for (const Panel of [CaseFundsPanel, CaseExpensesPanel]) {
+      const db = fakeDb({ tblfundsrcvd: FUNDS.map((r) => ({ ...r })), tblexpenses: EXPENSES.map((r) => ({ ...r })), tblexptype: TYPES });
+      assert.equal(await Panel({ caseId: CASE, db, session }), null);
+      assert.equal(db.calls.length, 0);
+    }
   }
 });

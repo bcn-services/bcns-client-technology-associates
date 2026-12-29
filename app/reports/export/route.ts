@@ -1,23 +1,25 @@
 /**
- * `GET /reports/export?start=&end=&preset=` — the same three parameters the `/reports` form submits, answered
+ * `GET /reports/export?start=&end=&preset=` (`year=` for the yearly rollups), the same parameters the `/reports` form submits, answered
  * with the workbook instead of the page. Lives under `app/reports/` on purpose: Next resolves a route handler
  * at any segment, and this lane owns `app/reports/**`.
  *
- * Read-only. `requireSession()` gates it exactly as the page does, and no branch here writes.
+ * Read-only. `requireFinance()` gates it exactly as the page does, and no branch here writes.
  */
-import { requireSession } from "@/lib/auth/session";
+import { requireFinance } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
+import { firmToday } from "@/lib/cases/presets";
 import type { Db } from "@/lib/time/entries";
 import { buildWorkbook, workbookFilename, XLSX_MIME } from "@/lib/reports/export";
-import { findPreset, isRangeFor, type Range } from "@/lib/reports/presets";
+import { findPreset, isRangeFor, requestedRange, type Range } from "@/lib/reports/presets";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
-  await requireSession();
+  await requireFinance();
   const q = new URL(request.url).searchParams;
   const preset = findPreset(q.get("preset") ?? "");
-  const range: Range = { start: q.get("start") ?? "", end: q.get("end") ?? "" };
+  const asked = { start: q.get("start") ?? "", end: q.get("end") ?? "", year: q.get("year") ?? "" };
+  const range: Range = preset ? requestedRange(preset, asked, firmToday(new Date())) : asked;
   if (!preset || !isRangeFor(preset, range)) {
     return new Response("Choose a report and a real start and end date, with the start on or before the end.", {
       status: 400,
