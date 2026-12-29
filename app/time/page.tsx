@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Fragment } from "react";
+import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
+import { createServerClient } from "@/lib/db/client";
 import { firmToday } from "@/lib/cases/presets";
-import { NOT_LINKED, errorMessage } from "@/lib/time/entries";
+import { NOT_LINKED, errorMessage, type Db } from "@/lib/time/entries";
+import { commonItems } from "@/lib/time/common";
 import { EntryForm } from "./entry-form";
 import { Timer } from "./timer";
 import { WeekSection } from "./week-view";
@@ -15,6 +18,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default async function TimePage({ searchParams }: { searchParams: Params }) {
   const session = await requireSession();
   const error = first(searchParams.error);
+  const items = session.personId == null ? [] : await commonItems(createServerClient() as unknown as Db);
   const values = {
     case: first(searchParams.case),
     date: first(searchParams.date) || firmToday(new Date()),
@@ -24,6 +28,7 @@ export default async function TimePage({ searchParams }: { searchParams: Params 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
       <h1 className="text-xl font-semibold">Time</h1>
+      <p className="text-sm"><Link href="/time/hours" className="underline">Hours by person</Link></p>
       {session.personId == null ? (
         <p role="alert" className="text-sm text-amber-800">{NOT_LINKED}</p>
       ) : (
@@ -34,8 +39,8 @@ export default async function TimePage({ searchParams }: { searchParams: Params 
           {/* Fresh key per render: an add redirects back to the same URL, and React keeps uncontrolled
               inputs' typed values unless the form remounts — a second click would re-insert them. */}
           <Fragment key={randomUUID()}>
-            <Timer clearOnAdded={first(searchParams.added) === "1"} />
-            <EntryForm values={values} error={error ? errorMessage(error) : undefined} />
+            <Timer clearOnAdded={first(searchParams.added) === "1"} items={items} />
+            <EntryForm items={items} values={values} error={error ? errorMessage(error) : undefined} />
           </Fragment>
         </>
       )}

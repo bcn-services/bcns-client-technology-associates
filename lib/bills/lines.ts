@@ -36,7 +36,11 @@ export type PricingInput = {
    * given is subtracted from the balance. amount in cents; `id` (fndsid) breaks date ties.
    */
   funds: { date: string; type: string | null; amount: number; fndsbillid?: number | null; id?: number }[];
-  /** personid → rate in cents the admin typed; replaces only that person's default. */
+  /** personids with `billseparately`: their own rows and total line. Everyone else shares one line at the standard rate. */
+  separate?: readonly number[];
+  /** Time record key (`TimeRow.key`) → typed "Invoice line" number; same number = one printed line. Absent = its own. */
+  lineNo?: Readonly<Record<number, number>>;
+  /** personid → rate in cents the admin typed; replaces only that separate person's default. */
   overrides?: Readonly<Record<number, number>>;
 };
 
@@ -91,30 +95,70 @@ const estimate = (rate: number, items: [string, number][]): BillLine[] => [
 const byDate = <T extends { date: string; id?: number }>(rows: T[]) =>
   [...rows].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id ?? 0) - (b.id ?? 0)));
 
+/** One activity row as it will be billed. */
+export type TimeRow = {
+  /** The row's id (actid); rows without one get a negative position, unique within the input. */
+  key: number;
+  date: string;
+  description: string;
+  personid: number | null;
+  /** personid when billed separately, else null (the shared line). */
+  group: number | null;
+  /** thousandths */
+  factor: number | null;
+  worked: number;
+  /** Hours printed: worked × factor rounded half-up to hundredths on the shared line, else worked. */
+  billed: number;
+};
+
+/** Every activity row once, in print order: the shared line's rows, then each separate person's (by date, id). */
+export function timeRows(input: PricingInput): TimeRow[] {
+  const rows = byDate(input.activity).map((r, i): TimeRow => {
+    if (!Number.isSafeInteger(r.hours)) throw new RangeError(`hours must be integer thousandths: ${r.hours}`);
+    // A person with no billingfactor row can't be priced or stored (tblbilllines personid FK) → no-person time.
+    const known = r.personid !== null && Object.hasOwn(input.factors, r.personid);
+    const factor = known ? input.factors[r.personid!]! : null;
+    const group = known && input.separate?.includes(r.personid!) ? r.personid : null;
+    const billed = factor !== null && group === null ? floorDiv(safeProduct(r.hours, factor) + 5_000, 10_000) * 10 : r.hours;
+    return { key: r.id ?? -(i + 1), date: r.date, description: r.description, personid: r.personid, group, factor, worked: r.hours, billed };
+  });
+  // Stable sort: date order survives inside each group; the shared line (null) goes first.
+  return rows.sort((a, b) => (a.group ?? -1) - (b.group ?? -1));
+}
+
+/** Rows with the same invoice line number → one detail line: earliest date, distinct descriptions, summed hours. */
+function mergedLines(rows: TimeRow[], lineNo: PricingInput["lineNo"]): BillLine[] {
+  const merged = new Map<string, { date: string; descriptions: Set<string>; hours: number }>();
+  for (const r of rows) {
+    const n = lineNo?.[r.key];
+    const k = n === undefined ? `row ${r.key}` : `line ${n}`;
+    const m = merged.get(k) ?? { date: r.date, descriptions: new Set<string>(), hours: 0 };
+    m.descriptions.add(r.description);
+    m.hours += r.billed;
+    merged.set(k, m);
+  }
+  return [...merged.values()].map((m) => detail("charge", m.date, [...m.descriptions].filter(Boolean).join("; "), m.hours));
+}
+
 function timesheet(input: PricingInput, standard: number): { lines: BillLine[]; warnings: PricingWarning[] } {
   const credits: BillLine[] = byDate(input.funds).map((f) => ({
     kind: "credit", linedate: f.date, description: f.type ?? "", personid: null, hours: null, rate: null, amount: f.amount,
   }));
-  const rows = byDate(input.activity);
-  const perPerson = new Map<number | null, number>();
+  const rows = timeRows(input);
   const unknown = new Map<number, number>();
-  for (const r of rows) {
-    if (!Number.isSafeInteger(r.hours)) throw new RangeError(`hours must be integer thousandths: ${r.hours}`);
-    // A person with no billingfactor row can't be priced or stored (tblbilllines personid FK) → no-person time.
-    const orphan = r.personid !== null && !Object.hasOwn(input.factors, r.personid);
-    if (orphan) unknown.set(r.personid!, (unknown.get(r.personid!) ?? 0) + r.hours);
-    const p = orphan ? null : r.personid;
-    perPerson.set(p, (perPerson.get(p) ?? 0) + r.hours);
-  }
-  const people = [...perPerson.keys()].sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b));
-  const totals = people.map((p) => totalLine(perPerson.get(p)!, rateFor(input, p, standard), { personid: p }));
+  for (const r of rows) if (r.personid !== null && r.factor === null) unknown.set(r.personid, (unknown.get(r.personid) ?? 0) + r.worked);
+  const sections = [...new Set(rows.map((r) => r.group))].flatMap((p) => {
+    const own = rows.filter((r) => r.group === p);
+    // Summed from the printed detail hours, so the invoice adds up by hand.
+    return [...mergedLines(own, input.lineNo), totalLine(own.reduce((s, r) => s + r.billed, 0), rateFor(input, p, standard), { personid: p })];
+  });
   return {
-    lines: [...credits, ...rows.map((r) => detail("charge", r.date, r.description, r.hours)), ...totals],
+    lines: [...credits, ...sections],
     warnings: [...unknown].sort(([a], [b]) => a - b).map(([personid, hours]) => ({ kind: "unknown-person", personid, hours })),
   };
 }
 
-/** Admin override for that person, else standard × their billingfactor. No person → the standard rate. */
+/** A separate person: admin override, else standard × their billingfactor. The shared line → the standard rate. */
 function rateFor(input: PricingInput, personid: number | null, standard: number): number {
   if (personid === null) return standard;
   const o = input.overrides;
@@ -123,7 +167,6 @@ function rateFor(input: PricingInput, personid: number | null, standard: number)
     if (!Number.isSafeInteger(r) || r <= 0) throw new RangeError(`override rate must be positive cents: ${r}`);
     return r;
   }
-  if (!Object.hasOwn(input.factors, personid)) throw new RangeError(`no billingfactor for person ${personid}`);
   return personRate(standard, input.factors[personid]!);
 }
 

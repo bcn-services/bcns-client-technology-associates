@@ -14,11 +14,11 @@ export const ONE_TIMER = "Stop the running timer first";
 export type TimerState = { caseId: string; startedAt: number; description: string; stoppedAt?: number };
 export type Fill = { case: string; date: string; hours: string; description: string };
 
-const EIGHTH_MS = 450_000; // 0.125 h
+const HUNDREDTH_MS = 36_000; // 0.01 h
 
-/** Elapsed ms → hours string rounded to the nearest 0.125, never below 0.125 (integer eighths, no float drift). */
+/** Elapsed ms → hours string rounded to the nearest 0.01, never below 0.01 (integer hundredths, no float drift). */
 export function roundHours(ms: number): string {
-  return String(Math.max(1, Math.round(ms / EIGHTH_MS)) / 8);
+  return String(Math.max(1, Math.round(ms / HUNDREDTH_MS)) / 100);
 }
 
 /** Elapsed ms → "h:mm:ss". */

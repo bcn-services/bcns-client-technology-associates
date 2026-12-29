@@ -15,6 +15,7 @@ const late = { billDate: "2027-05-21", caseStartDate: "2025-05-20" }; // 2y + 1d
 const sheet = {
   ...noLate, billType: "timesheet",
   factors: { 1: 1000, 2: 750, 3: 1250 },
+  separate: [1, 2, 3],
   activity: [
     { date: "2025-12-03", description: "Inspect vehicle", hours: 1500, personid: 2 },
     { date: "2025-11-20", description: "Review photos", hours: 2300, personid: 1 },
@@ -32,15 +33,15 @@ const sheet = {
 const sheetLines = [
   L("credit", "2025-02-10", "Initial Advance", null, null, null, 450_000),
   L("credit", "2025-03-01", "Check", null, null, null, 200_000),
-  L("charge", "2025-11-20", "Review photos", null, 2300, null, 0),
-  L("charge", "2025-11-25", "Measure scene", null, 4100, null, 0),
-  L("charge", "2025-12-01", "Call with atty", null, 200, null, 0),
-  L("charge", "2025-12-03", "Inspect vehicle", null, 1500, null, 0),
   L("charge", "2025-12-05", "Draft memo", null, 500, null, 0),
-  L("charge", null, "2.5 hrs x $435/hr", 1, 2500, 43_500, 108_800),
-  L("charge", null, "1.5 hrs x $326.25/hr", 2, 1500, 32_625, 48_900),
-  L("charge", null, "4.1 hrs x $543.75/hr", 3, 4100, 54_375, 222_900),
   L("charge", null, "0.5 hrs x $435/hr", null, 500, 43_500, 21_800),
+  L("charge", "2025-11-20", "Review photos", null, 2300, null, 0),
+  L("charge", "2025-12-01", "Call with atty", null, 200, null, 0),
+  L("charge", null, "2.5 hrs x $435/hr", 1, 2500, 43_500, 108_800),
+  L("charge", "2025-12-03", "Inspect vehicle", null, 1500, null, 0),
+  L("charge", null, "1.5 hrs x $326.25/hr", 2, 1500, 32_625, 48_900),
+  L("charge", "2025-11-25", "Measure scene", null, 4100, null, 0),
+  L("charge", null, "4.1 hrs x $543.75/hr", 3, 4100, 54_375, 222_900),
 ];
 
 test("blank: no lines, 0 hours, 0 balance even with activity and funds present", () => {
@@ -58,7 +59,7 @@ test("timesheet: credits first by date, rows by date, one '<h> hrs x $<rate>/hr'
 });
 
 test("timesheet after 2 years uses $475 × factor; leap-day start, BILL date decides (activity dates are early)", () => {
-  const one = { ...sheet, caseStartDate: "2024-02-29", factors: { 1: 1000 }, funds: [],
+  const one = { ...sheet, caseStartDate: "2024-02-29", factors: { 1: 1000 }, separate: [1], funds: [],
     activity: [{ date: "2025-01-15", description: "Scene visit", hours: 3300, personid: 1 }] };
   // 3.3 × 475 = 1567.5 → 1,568 ; 3.3 × 435 = 1435.5 → 1,436
   assert.deepEqual(priceBill({ ...one, billDate: "2026-03-01" }).lines.at(-1), L("charge", null, "3.3 hrs x $475/hr", 1, 3300, 47_500, 156_800));
@@ -110,7 +111,7 @@ test("billingfactor: 435 × 0.333 = 144.855 → $144.86 half-up; line = Int(hour
   assert.equal(personRate(43_500, 333), 14_486);
   assert.equal(lineAmount(25_000, 14_486), 362_200); // 3621.5 → 3,622
   assert.equal(lineAmount(24_999, 14_486), 362_100); // 3621.355 → 3,621
-  const p = priceBill({ ...noLate, billType: "timesheet", factors: { 7: 333 }, funds: [],
+  const p = priceBill({ ...noLate, billType: "timesheet", factors: { 7: 333 }, separate: [7], funds: [],
     activity: [{ date: "2025-10-01", description: "Analysis", hours: 25_000, personid: 7 }] });
   assert.deepEqual(p.lines.at(-1), L("charge", null, "25 hrs x $144.86/hr", 7, 25_000, 14_486, 362_200));
 });
@@ -142,12 +143,12 @@ test("testimony map: 435→490, 415→470, 400→450, 375→425, 350→400; unkn
 test("override for one person changes only that person's total line", () => {
   const p = priceBill({ ...sheet, overrides: { 3: 40_000, 99: 1 } }); // 99 not on the bill
   const want = [...sheetLines];
-  want[9] = L("charge", null, "4.1 hrs x $400/hr", 3, 4100, 40_000, 164_000); // 4.1 × 400 = 1,640
+  want[10] = L("charge", null, "4.1 hrs x $400/hr", 3, 4100, 40_000, 164_000); // 4.1 × 400 = 1,640
   assert.deepEqual(p.lines, want);
   assert.equal(p.balance, -306_500);
   const q = priceBill({ ...sheet, overrides: { 1: 50_000 } }); // 2.5 × 500 = 1,250
-  assert.deepEqual(q.lines.slice(8), sheetLines.slice(8));
-  assert.deepEqual(q.lines[7], L("charge", null, "2.5 hrs x $500/hr", 1, 2500, 50_000, 125_000));
+  assert.deepEqual(q.lines.slice(7), sheetLines.slice(7));
+  assert.deepEqual(q.lines[6], L("charge", null, "2.5 hrs x $500/hr", 1, 2500, 50_000, 125_000));
 });
 
 test("balance = charges + expenses − credits; detail rows count nothing; never clamped", () => {

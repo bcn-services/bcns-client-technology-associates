@@ -16,9 +16,7 @@ export async function WeekSection({ session, week, who: whoParam, db }: { sessio
   const [rows, unbilled, people] = await Promise.all([
     who == null ? Promise.resolve([] as WeekRow[]) : soft(listWeek(d, who, monday)),
     admin ? soft(unbilledByCase(d)) : Promise.resolve(null),
-    admin
-      ? d.from("tblbillingnames").select("personid, initials").order("initials").then((r: { data: unknown }) => r.data ?? [])
-      : Promise.resolve([]),
+    d.from("tblbillingnames").select("personid, initials").order("initials").then((r: { data: unknown }) => r.data ?? []),
   ]);
   return <WeekView monday={monday} sunday={sunday} rows={rows} admin={admin} who={who} people={people as WeekViewProps["people"]} unbilled={unbilled} />;
 }
@@ -40,6 +38,7 @@ const weekHref = (week: string, admin: boolean, who: number | null) =>
 
 export function WeekView({ monday, sunday, rows, admin, who, people = [], unbilled }: WeekViewProps) {
   const { days, total } = groupByDay(rows ?? []);
+  const initials = people.find((p) => p.personid === who)?.initials || "unknown person";
   return (
     <section className="space-y-4">
       {admin && <UnbilledTable rows={unbilled ?? null} />}
@@ -71,7 +70,7 @@ export function WeekView({ monday, sunday, rows, admin, who, people = [], unbill
           <table className="w-full text-sm" data-testid="week-table">
             <thead>
               <tr className="text-left">
-                <th>Date</th><th>Case</th><th>Description</th><th className="text-right">Hours</th><th />
+                <th>Date</th><th>Who</th><th>Case</th><th>Description</th><th className="text-right">Hours</th><th />
               </tr>
             </thead>
             {days.map((d) => (
@@ -79,6 +78,7 @@ export function WeekView({ monday, sunday, rows, admin, who, people = [], unbill
                 {d.rows.map((r) => (
                   <tr key={r.actid}>
                     <td><Link className="underline" href={`/time/${r.actid}`}>{r.actdate}</Link></td>
+                    <td>{initials}</td>
                     <td>{r.actcaseid} {r.tblcase?.casetitle ?? ""}</td>
                     <td>{r.actdescription}</td>
                     <td className="text-right">{fmtHours(thousandths(r.acthrs))}</td>
@@ -86,7 +86,7 @@ export function WeekView({ monday, sunday, rows, admin, who, people = [], unbill
                   </tr>
                 ))}
                 <tr className="font-medium" data-testid="day-total">
-                  <td colSpan={3}>{d.date} total</td>
+                  <td colSpan={4}>{d.date} total</td>
                   <td className="text-right">{d.total}</td>
                   <td />
                 </tr>
@@ -94,7 +94,7 @@ export function WeekView({ monday, sunday, rows, admin, who, people = [], unbill
             ))}
             <tfoot>
               <tr className="border-t font-semibold" data-testid="week-total">
-                <td colSpan={3}>Week total</td>
+                <td colSpan={4}>Week total</td>
                 <td className="text-right">{total}</td>
                 <td />
               </tr>

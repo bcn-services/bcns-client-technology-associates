@@ -20,7 +20,7 @@ export const NOT_LINKED = "Your login isn't linked to a person — an admin can 
 const MESSAGES: Record<string, string> = {
   unlinked: NOT_LINKED,
   case: "No case with that number.",
-  hours: "Hours must be more than 0 and at most 24, with up to 3 decimals.",
+  hours: "Hours must be more than 0 and at most 24, with up to 2 decimals.",
   description: "Description is required.",
   date: "Date must be a valid date.",
   locked: "This entry can't be changed",
@@ -33,10 +33,13 @@ export function errorMessage(code: string): string {
 
 export type EntryInput = { caseId: string; date: string; hours: string; description: string };
 
-/** "1.5" → "1.5"; throws unless 0 < h ≤ 24 with at most 3 decimals. Returns the string unchanged. */
-export function parseHours(raw: string): string {
+/**
+ * "1.5" → "1.5"; throws unless 0 < h ≤ 24 with at most 2 decimals (trailing zeros are fine). Returns the string
+ * unchanged. `stored` = an edit left the hours alone, so an older 3-decimal value passes (it is not written).
+ */
+export function parseHours(raw: string, stored = false): string {
   const s = raw.trim();
-  if (!/^(\d{1,2}(\.\d{0,3})?|\.\d{1,3})$/.test(s)) throw new TimeInputError("hours");
+  if (!/^(\d{1,2}(\.\d{0,3})?|\.\d{1,3})$/.test(s) || (!stored && /\.\d\d0*[1-9]/.test(s))) throw new TimeInputError("hours");
   const n = Number(s);
   if (!(n > 0 && n <= 24)) throw new TimeInputError("hours");
   return s;
@@ -52,10 +55,11 @@ function parseDate(raw: string): string {
 }
 
 /** Shape checks shared by insert and update (no DB call). */
-function parseEntry(input: EntryInput) {
+function parseEntry(input: EntryInput, origHours?: string) {
   const rawCase = String(input.caseId ?? "").trim();
   if (!/^\d{1,9}$/.test(rawCase)) throw new TimeInputError("case");
-  const acthrs = parseHours(String(input.hours ?? ""));
+  const hours = String(input.hours ?? "");
+  const acthrs = parseHours(hours, hours.trim() === origHours?.trim());
   const actdescription = String(input.description ?? "").trim();
   if (!actdescription) throw new TimeInputError("description");
   const actdate = parseDate(String(input.date ?? ""));
@@ -114,7 +118,7 @@ export type WeekOf = Pick<EntryRow, "actdate" | "actwho">;
 
 export async function updateEntry(db: Db, s: Actor, actid: number, input: EntryInput & { orig?: Partial<EntryInput> }): Promise<WeekOf> {
   if (s.personId == null) throw new TimeInputError("unlinked");
-  const next = parseEntry(input);
+  const next = parseEntry(input, input.orig?.hours);
   const o = input.orig ?? {};
   const was: Record<string, string | undefined> = {
     actcaseid: o.caseId?.trim(), actdate: o.date?.trim(), acthrs: o.hours?.trim(), actdescription: o.description?.trim(),

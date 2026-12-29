@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
 import { NOT_LINKED, errorMessage, isEditable, loadEntry, type Db } from "@/lib/time/entries";
+import { commonItems, personInitials } from "@/lib/time/common";
 import { deleteEntry, updateEntry } from "../actions";
 import { EntryForm } from "../entry-form";
 
@@ -24,15 +25,19 @@ export default async function TimeEntryPage({ params, searchParams }: { params: 
     </main>
   );
   if (session.personId == null) return shell(<p role="alert" className="text-sm text-amber-800">{NOT_LINKED}</p>);
+  const db = createServerClient() as unknown as Db;
   const actid = /^\d{1,9}$/.test(params.id) ? Number(params.id) : 0;
-  const row = actid ? await loadEntry(createServerClient() as unknown as Db, session, actid) : null;
+  const row = actid ? await loadEntry(db, session, actid) : null;
   if (!row) return shell(<p role="alert" className="text-sm text-slate-700">Not found</p>);
 
+  const [initials, items] = await Promise.all([personInitials(db, row.actwho), commonItems(db)]);
+  const who = <p className="text-sm">Person: {initials || "unknown person"}</p>;
   const orig = { case: String(row.actcaseid), date: row.actdate, hours: String(row.acthrs), description: row.actdescription };
   if (!isEditable(row)) {
     return shell(
       <>
         <p role="status" className="text-sm text-slate-700">{row.actbillid != null ? `Billed on bill ${row.actbillid}` : "Billed"}</p>
+        {who}
         <EntryForm values={orig} readOnly />
       </>,
     );
@@ -42,7 +47,8 @@ export default async function TimeEntryPage({ params, searchParams }: { params: 
     : orig;
   return shell(
     <>
-      <EntryForm values={values} error={error ? errorMessage(error) : undefined} action={updateEntry.bind(null, row.actid)} submitLabel="Save" orig={orig} />
+      {who}
+      <EntryForm items={items} values={values} error={error ? errorMessage(error) : undefined} action={updateEntry.bind(null, row.actid)} submitLabel="Save" orig={orig} />
       <form action={deleteEntry.bind(null, row.actid)}>
         <button type="submit" className="rounded border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50">Delete</button>
       </form>

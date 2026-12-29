@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { SaSubmit } from "@/app/cases/[id]/sa-submit";
-import { summarize, type BillLine } from "@/lib/bills/lines";
+import { summarize, timeRows, type BillLine } from "@/lib/bills/lines";
 import {
-  MAX_ITEMS, centsText, finalLines, finalizeErrorMessage, rateKey, testimonyText, timesheetTotals, type FinalizeBase,
+  MAX_ITEMS, centsText, finalLines, finalizeErrorMessage, hoursText, lineKey, rateKey, testimonyText, timesheetTotals, type FinalizeBase,
 } from "@/lib/bills/finalize-model";
 import { LinesTable } from "./lines-table";
 
@@ -52,12 +52,49 @@ export function FinalizeForm({ base, initial, initials, fingerprint, action }: {
   return (
     <form action={action} data-testid="finalize-form" className="space-y-4">
       <input type="hidden" name="fingerprint" value={fingerprint} />
+      {base.billType === "timesheet" && base.input.activity.length > 0 && (
+        <fieldset className="space-y-2 rounded border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-semibold">Time records</legend>
+          <p className="text-xs text-slate-500">Records given the same invoice line number print as one line.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="finalize-records">
+              <thead>
+                <tr className="text-left text-slate-500">
+                  <th className="pr-3">Date</th><th className="pr-3">Initials</th><th className="pr-3">Description</th>
+                  <th className="pr-3 text-right">Worked</th><th className="pr-3 text-right">Factor</th><th className="pr-3 text-right">Billed</th>
+                  <th>Invoice line</th>
+                </tr>
+              </thead>
+              <tbody>
+                {timeRows(base.input).map((r, i) => {
+                  const who = (r.personid !== null && initials[r.personid]) || "unknown person";
+                  const k = lineKey(r.key);
+                  return (
+                    <tr key={r.key}>
+                      <td className="pr-3">{r.date}</td>
+                      <td className="pr-3">{who}</td>
+                      <td className="pr-3">{r.description}</td>
+                      <td className="pr-3 text-right tabular-nums">{hoursText(r.worked)}</td>
+                      <td className="pr-3 text-right tabular-nums">{r.factor === null ? "" : `${hoursText(r.factor)}${r.group === null ? "" : " (rate)"}`}</td>
+                      <td className="pr-3 text-right tabular-nums">{hoursText(r.billed)}</td>
+                      <td>
+                        <input name={k} value={v[k] ?? ""} onChange={(e) => set(k, e.target.value)} inputMode="numeric"
+                          aria-label={`Invoice line for record ${i + 1}: ${who} ${r.date}`} className={`${input} w-16`} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </fieldset>
+      )}
       {base.billType === "timesheet" && (
         <fieldset className="grid gap-3 rounded border border-slate-200 p-3 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-semibold">Hourly rate per person</legend>
+          <legend className="px-1 text-sm font-semibold">Hourly rates</legend>
           {timesheetTotals(base.input).map((l) => box(
             rateKey(l.personid),
-            l.personid === null ? "Rate for time with no person" : `Rate for ${initials[l.personid] ?? `person ${l.personid}`}`,
+            l.personid === null ? "Standard rate (shared line)" : `Rate for ${initials[l.personid] ?? `person ${l.personid}`}`,
             `default $${centsText(l.rate!)}`,
             { inputMode: "decimal" },
           ))}

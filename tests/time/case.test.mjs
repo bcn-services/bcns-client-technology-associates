@@ -61,37 +61,37 @@ test("guard C initials lookup: actwho → tblbillingnames.personid (1 = KJS, 2 =
 });
 
 test("guard D unbilledHours actbilled cond: actbilled=true with actbillid null is excluded", () => {
-  assert.equal(unbilledHours([{ acthrs: "2.000", actbilled: false, actbillid: null }, { acthrs: "1.500", actbilled: true, actbillid: null }]), "2.000");
+  assert.equal(unbilledHours([{ acthrs: "2.000", actbilled: false, actbillid: null }, { acthrs: "1.500", actbilled: true, actbillid: null }]), "2.00");
 });
 
 test("guard E unbilledHours actbillid cond: actbilled=false with actbillid set is excluded", () => {
-  assert.equal(unbilledHours([{ acthrs: "2.000", actbilled: false, actbillid: null }, { acthrs: "0.250", actbilled: false, actbillid: 5 }]), "2.000");
+  assert.equal(unbilledHours([{ acthrs: "2.000", actbilled: false, actbillid: null }, { acthrs: "0.250", actbilled: false, actbillid: 5 }]), "2.00");
 });
 
 test("unbilledHours sums exactly in thousandths and empty → 0.000", () => {
-  assert.equal(unbilledHours([{ acthrs: "0.1", actbilled: false, actbillid: null }, { acthrs: 0.2, actbilled: false, actbillid: null }]), "0.300");
-  assert.equal(unbilledHours([]), "0.000");
+  assert.equal(unbilledHours([{ acthrs: "0.1", actbilled: false, actbillid: null }, { acthrs: 0.2, actbilled: false, actbillid: null }]), "0.30");
+  assert.equal(unbilledHours([]), "0.00");
 });
 
 test("guard F billed marker from actbilled: actbilled=true, actbillid null → marker", () => {
   const [r] = rowTexts(render([{ ...FIXTURE[1], initials: "JON" }]));
-  assert.equal(r, "2026-01-16 JON 1.500 Photo review billed");
+  assert.equal(r, "2026-01-16 JON 1.50 Photo review billed");
 });
 
 test("guard G billed marker from actbillid: actbilled=false, actbillid set → marker", () => {
   const [r] = rowTexts(render([{ ...act(3, 90001, "2026-01-17", "0.5", 1, "Billed by id", { billid: 12 }), initials: "KJS" }]));
-  assert.equal(r, "2026-01-17 KJS 0.500 Billed by id billed Bill #12"); // billing item 9 adds the "Bill #N" link
+  assert.equal(r, "2026-01-17 KJS 0.50 Billed by id billed Bill #12"); // billing item 9 adds the "Bill #N" link
 });
 
-test("done-when fixture: panel over fake-client data shows KJS row (no marker), JON row (billed), Unbilled hours: 2.000", async () => {
+test("done-when fixture: panel over fake-client data shows KJS row (no marker), JON row (billed), Unbilled hours: 2.00", async () => {
   const html = renderToStaticMarkup(await TimePanel({ caseId: 90001, db: fakeDb({ tblactivity: FIXTURE, tblbillingnames: NAMES }) }));
-  assert.deepEqual(rowTexts(html), ["2026-01-16 JON 1.500 Photo review billed", "2026-01-15 KJS 2.000 Site inspection"]);
-  assert.match(text(html), /Unbilled hours: 2\.000/);
+  assert.deepEqual(rowTexts(html), ["2026-01-16 JON 1.50 Photo review billed", "2026-01-15 KJS 2.00 Site inspection"]);
+  assert.match(text(html), /Unbilled hours: 2\.00/);
 });
 
-test("guard H empty branch: no rows → 'No time entries' and 'Unbilled hours: 0.000', no row items", () => {
+test("guard H empty branch: no rows → 'No time entries' and 'Unbilled hours: 0.00', no row items", () => {
   const html = render([]);
-  assert.match(text(html), /^Time No time entries Unbilled hours: 0\.000 Add entry Start timer$/);
+  assert.match(text(html), /^Time No time entries Unbilled hours: 0\.00 Add entry Start timer$/);
   assert.equal(rowTexts(html).length, 0);
 });
 

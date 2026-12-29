@@ -31,7 +31,7 @@ export function TimePanelView({ caseId, rows }: { caseId: number; rows: CaseTime
               {rows.map((r) => (
                 <li key={r.actid} data-testid="time-row" className="flex flex-wrap gap-x-2 py-1">
                   <span className="text-slate-500">{r.actdate}</span>{" "}
-                  <span className="font-medium">{r.initials}</span>{" "}
+                  <span className="font-medium">{r.initials || "unknown person"}</span>{" "}
                   <span className="tabular-nums">{fmtHours(thousandths(r.acthrs))}</span>{" "}
                   <span>{r.actdescription}</span>
                   {isBilled(r) && <>{" "}<span data-testid="billed-marker" className="rounded bg-slate-100 px-1 text-xs text-slate-600">billed</span></>}

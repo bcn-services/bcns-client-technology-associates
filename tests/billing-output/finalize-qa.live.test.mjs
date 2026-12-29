@@ -85,6 +85,8 @@ before(async () => {
   await cleanup();
   adminId = (await seedE2eUser(db, ADMIN_EMAIL, ADMIN_PASSWORD)).id;
   ok(await db.from("profiles").update({ role: "admin" }).eq("id", adminId));
+  // This suite pins one total per person, so both are billed separately while it runs.
+  ok(await db.from("tblbillingnames").update({ billseparately: true }).in("personid", [1, 2]));
   browser = await chromium.launch();
   staff = await signIn(process.env.E2E_EMAIL ?? "staff@example.test", process.env.E2E_PASSWORD ?? "password");
   admin = await signIn(ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -93,6 +95,7 @@ after(async () => {
   await browser?.close();
   if (!db) return;
   await cleanup();
+  ok(await db.from("tblbillingnames").update({ billseparately: false }).in("personid", [1, 2]));
   if (adminId) { await db.from("profiles").delete().eq("id", adminId); await db.auth.admin.deleteUser(adminId); }
 });
 
@@ -249,7 +252,7 @@ test("unknown person warning and 'Nothing to bill'", { skip }, async () => {
   sql(`set session_replication_role = replica; insert into tblactivity (actcaseid, actdate, actdescription, acthrs, actwho, actbilled, actbillid) values (${C}, '2026-08-11', 'qa3 orphan', 2.000, 99, true, ${B})`);
   await admin.goto(`/bills/${B}/finalize`);
   assert.match(await admin.getByTestId("finalize-warning").innerText(), /Person #99 has no billing name — their 2 hrs/);
-  assert.equal(await admin.getByLabel("Rate for time with no person").inputValue(), "435.00");
+  assert.equal(await admin.getByLabel("Standard rate (shared line)").inputValue(), "435.00");
   const screen = await balanceText(admin);
   assert.equal(screen, "1305.00");
   await admin.screenshot({ path: join(SHOTS, "qa3-unknown-person.png"), fullPage: true });

@@ -98,7 +98,7 @@ test("reload mid-run keeps ticking from the stored start and Start is refused; S
   assert.equal(JSON.parse(await getKey()).startedAt <= Date.now() - 40 * MIN, true, "refused Start must not overwrite the key");
 
   await page.getByRole("button", { name: "Stop" }).click();
-  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.625");
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.67");
   assert.equal(await page.getByLabel(/case/i).inputValue(), String(CASE));
   assert.equal(await page.getByLabel(/description/i).inputValue(), "Timed work");
   assert.match(await page.getByLabel("Date").inputValue(), /^\d{4}-\d{2}-\d{2}$/);
@@ -109,7 +109,7 @@ test("reload mid-run keeps ticking from the stored start and Start is refused; S
   await page.getByText(/entry added/i).waitFor();
   await page.waitForFunction((k) => localStorage.getItem(k) === null, KEY);
   const rows = await newRows();
-  assert.deepEqual(rows.map((r) => [r.actcaseid, Number(r.acthrs), r.actwho, r.actdescription]), [[CASE, 0.625, PERSON, "Timed work"]]);
+  assert.deepEqual(rows.map((r) => [r.actcaseid, Number(r.acthrs), r.actwho, r.actdescription]), [[CASE, 0.67, PERSON, "Timed work"]]);
   assert.equal(await page.getByRole("timer").count(), 0, "timer panel goes idle after the add (no stale Discard)");
   assert.equal(await page.getByRole("button", { name: "Discard" }).count(), 0);
   assert.equal(await page.getByLabel(/hours/i).inputValue(), "", "form resets after the add");
@@ -136,7 +136,7 @@ test("a refused submit (?error=) keeps the stopped timer's key and inserts nothi
   await seed(40, { stoppedAt: Date.now() });
   await page.reload();
   await page.getByRole("button", { name: "Discard" }).waitFor();
-  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.625");
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.67");
   await page.getByLabel(/hours/i).evaluate((el) => { el.removeAttribute("max"); el.value = "25"; });
   await addEntry().click();
   await page.waitForURL(/error=/);
@@ -154,7 +154,7 @@ test("Discard clears the key, empties Hours, and inserts nothing on any case", {
   await seed(40);
   await page.reload();
   await page.getByRole("button", { name: "Stop" }).click();
-  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.625");
+  assert.equal(await page.getByLabel(/hours/i).inputValue(), "0.67");
   await page.getByRole("button", { name: "Discard" }).click();
   await page.waitForTimeout(2000); // give a stray submit time to land
   assert.equal(await getKey(), null);
