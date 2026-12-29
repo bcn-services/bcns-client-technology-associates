@@ -9,6 +9,8 @@ import { TIMER_EVENT, TIMER_KEY, elapsedMs, fillFor, formatElapsed, parseTimer, 
 const FIELD_IDS: Record<keyof Fill, string> = { case: "t-case", date: "t-date", hours: "t-hours", description: "t-description" };
 const field = (k: keyof Fill) => document.getElementById(FIELD_IDS[k]) as HTMLInputElement | HTMLTextAreaElement | null;
 const fillForm = (f: Partial<Fill>) => (Object.keys(f) as (keyof Fill)[]).forEach((k) => { const el = field(k); if (el) el.value = f[k] ?? ""; });
+/** Fill from a stopped timer. A timer without a note keeps the description already in the form. */
+const fillStopped = (s: TimerState) => { const f = fillFor(s); fillForm({ ...f, description: f.description || field("description")?.value || "" }); };
 
 const changed = () => window.dispatchEvent(new Event(TIMER_EVENT)); // tells the header indicator in this tab
 const store = {
@@ -72,7 +74,7 @@ export function Timer({ now = Date.now, clearOnAdded = false, items }: { now?: (
     setTimer(s);
     setTick(now());
     // Reload after Stop: re-fill the server-rendered form, unless it already echoes typed values (?error=).
-    if (s?.stoppedAt !== undefined && !field("hours")?.value) fillForm(fillFor(s));
+    if (s?.stoppedAt !== undefined && !field("hours")?.value) fillStopped(s);
   }, [clearOnAdded, now]);
 
   const running = !!timer && timer.stoppedAt === undefined;
@@ -99,7 +101,7 @@ export function Timer({ now = Date.now, clearOnAdded = false, items }: { now?: (
         if (!timer) return;
         const s = stopTimer(timer, now());
         save(s);
-        fillForm(fillFor(s));
+        fillStopped(s);
         setMessage("");
       }}
       onDiscard={() => {
