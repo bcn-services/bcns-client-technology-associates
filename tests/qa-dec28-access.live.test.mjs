@@ -13,8 +13,9 @@ import { createServerClient } from "../lib/db/client.ts";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const local = /^http:\/\/(127\.0\.0\.1|localhost):/.test(url) && /^http:\/\/localhost:/.test(BASE);
-const skip = local ? false : "local stack only";
+const isLocal = /^http:\/\/(127\.0\.0\.1|localhost):/.test(url) && /^http:\/\/localhost:/.test(BASE);
+const local = isLocal && (await fetch(`${BASE}/login`).then((r) => r.ok, () => false)); // CI runs no app
+const skip = local ? false : "local stack and running app only";
 const TAG = `QA28${randomUUID().slice(0, 6)}`;
 const NOFIN = `${TAG.toLowerCase()}@example.test`;
 const PW = `pw-${randomUUID()}`;
