@@ -70,6 +70,24 @@ export type Database = {
         }
         Relationships: []
       }
+      billing_rates: {
+        Row: {
+          effectivefrom: string
+          standard: number
+          testimony: number
+        }
+        Insert: {
+          effectivefrom: string
+          standard: number
+          testimony: number
+        }
+        Update: {
+          effectivefrom?: string
+          standard?: number
+          testimony?: number
+        }
+        Relationships: []
+      }
       case_opens: {
         Row: {
           userid: string

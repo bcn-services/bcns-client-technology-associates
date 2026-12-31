@@ -21,6 +21,12 @@ export function roundHours(ms: number): string {
   return String(Math.max(1, Math.round(ms / HUNDREDTH_MS)) / 100);
 }
 
+/** Two "HH:MM" clock times on one day → hours string; null unless the second is later. */
+export function clockHours(start: string, stop: string): string | null {
+  const ms = Date.parse(`1970-01-01T${stop}Z`) - Date.parse(`1970-01-01T${start}Z`);
+  return ms > 0 ? roundHours(ms) : null;
+}
+
 /** Elapsed ms → "h:mm:ss". */
 export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));

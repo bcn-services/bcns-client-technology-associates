@@ -37,7 +37,7 @@ export default async function FinalizePage({ params, searchParams }: { params: {
         {data.casetitle ? ` · Case ${bill.billcaseid}: ${data.casetitle}` : ` · Case ${bill.billcaseid}`}
         {bill.billtype ? ` · ${bill.billtype}` : ""} · {bill.billdate}
       </p>
-      {admin && <p className="text-sm"><Link href="/bills/people" className="underline">Billing names and factors</Link></p>}
+      {admin && <p className="text-sm"><Link href="/bills/people" className="underline">Billing names and factors</Link>{" · "}<Link href="/bills/rates" className="underline">Hourly rates</Link></p>}
       {error && <p role="alert" className="text-sm text-red-700">{finalizeErrorMessage(error)}</p>}
       <RecipientAlert alert={data.billingalert} cc={data.billingcc} />
       {data.warnings.map((w) => (
@@ -61,7 +61,9 @@ export default async function FinalizePage({ params, searchParams }: { params: {
       ) : !admin ? (
         <p className="text-sm text-slate-600">Only admins can finalize bills.</p>
       ) : (
+        // Keyed: when a refused save comes back with new prices, the form restarts instead of keeping the old rate typed in.
         <FinalizeForm
+          key={data.fingerprint}
           base={base!}
           initial={initialValues(base!, new Map(data.prior))}
           initials={data.initials}

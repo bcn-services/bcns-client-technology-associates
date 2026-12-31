@@ -67,7 +67,7 @@ before(async () => {
   db = createServerClient();
   await cleanup();
   const src = ok(await db.from("tblcase").select("*").eq("caseid", 90001).single());
-  ok(await db.from("tblcase").insert({ ...src, caseid: CASE, casestartdate: "2026-01-10", billingalert: true }));
+  ok(await db.from("tblcase").insert({ ...src, caseid: CASE, casestartdate: "2025-01-10", billingalert: true }));
   adminId = (await seedE2eUser(db, ADMIN_EMAIL, ADMIN_PASSWORD)).id;
   ok(await db.from("profiles").update({ role: "admin" }).eq("id", adminId));
   // This suite pins one total per person, so both are billed separately while it runs.
@@ -117,7 +117,7 @@ test("admin: Finalize link → rate box per person, live total, KJS 399.00 saved
   assert.match(await admin.getByTestId("finalize-stored").innerText(), /2 hrs x \$399\/hr[\s\S]*1\.5 hrs x \$326\.25\/hr/);
   assert.match(await admin.getByTestId("finalize-stored-total").innerText(), /Balance \$1,287\.00/);
   assert.equal(await saveBtn(admin).count(), 0);
-  ok(await db.from("tblcase").update({ casestartdate: "2026-01-10" }).eq("caseid", CASE));
+  ok(await db.from("tblcase").update({ casestartdate: "2025-01-10" }).eq("caseid", CASE));
 
   // Staff replay of the same POST on a reset (unfinalized) bill is refused by the admin check alone.
   ok(await db.from("tblbilllines").delete().eq("billid", B));

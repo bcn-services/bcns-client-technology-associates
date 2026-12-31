@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { priceBill, lineAmount, summarize } from "../../lib/bills/lines.ts";
 import { defaultRates, personRate, addYears, isLate, testimonyFor } from "../../lib/bills/rates.ts";
+import { CARD } from "./rate-card-fixture.mjs";
 
 const L = (kind, linedate, description, personid, hours, rate, amount) => ({ kind, linedate, description, personid, hours, rate, amount });
-const noLate = { billDate: "2026-01-01", caseStartDate: "2025-01-01" };
+const noLate = { card: CARD, billDate: "2026-01-01", caseStartDate: "2025-01-01" };
 const late = { billDate: "2027-05-21", caseStartDate: "2025-05-20" }; // 2y + 1d
 
 // Timesheet fixture: 3 people (1.000, 0.750, 1.250) + one row with no person; rows and funds out of order.
@@ -61,9 +62,9 @@ test("timesheet: credits first by date, rows by date, one '<h> hrs x $<rate>/hr'
 test("timesheet after 2 years uses $475 × factor; leap-day start, BILL date decides (activity dates are early)", () => {
   const one = { ...sheet, caseStartDate: "2024-02-29", factors: { 1: 1000 }, separate: [1], funds: [],
     activity: [{ date: "2025-01-15", description: "Scene visit", hours: 3300, personid: 1 }] };
-  // 3.3 × 475 = 1567.5 → 1,568 ; 3.3 × 435 = 1435.5 → 1,436
+  // 3.3 × 475 = 1567.5 → 1,568 ; 3.3 × 415 = 1369.5 → 1,370
   assert.deepEqual(priceBill({ ...one, billDate: "2026-03-01" }).lines.at(-1), L("charge", null, "3.3 hrs x $475/hr", 1, 3300, 47_500, 156_800));
-  assert.deepEqual(priceBill({ ...one, billDate: "2026-02-28" }).lines.at(-1), L("charge", null, "3.3 hrs x $435/hr", 1, 3300, 43_500, 143_600));
+  assert.deepEqual(priceBill({ ...one, billDate: "2026-02-28" }).lines.at(-1), L("charge", null, "3.3 hrs x $415/hr", 1, 3300, 41_500, 137_000));
 });
 
 test("depo prep: VBA wording, 8 hrs (est.) × firm rate, billingfactor and overrides ignored", () => {
@@ -123,21 +124,21 @@ test("large values: exact at the safe-integer edge, throws past it", () => {
 });
 
 test("two-year rule on the BILL date, incl. leap days and dates unrelated to today", () => {
-  const std = { standard: 43_500, testimony: 49_000 }, hi = { standard: 47_500, testimony: 53_500 };
+  const r = (standard, testimony) => ({ standard: standard * 100, testimony: testimony * 100 });
   const cases = [
-    ["2026-03-11", "2024-03-10", hi], ["2026-03-10", "2024-03-10", std], ["2026-03-09", "2024-03-10", std],
-    ["2026-02-28", "2024-02-29", std], ["2026-03-01", "2024-02-29", hi],
-    ["2024-02-29", "2022-02-28", hi], ["2024-02-28", "2022-02-28", std], ["2028-02-29", "2026-02-28", hi],
-    ["2033-01-02", "2031-01-01", hi], ["2020-06-01", "2019-01-01", std],
+    ["2026-03-11", "2024-03-10", r(475, 535)], ["2026-03-10", "2024-03-10", r(415, 470)], ["2026-03-09", "2024-03-10", r(415, 470)],
+    ["2026-02-28", "2024-02-29", r(415, 470)], ["2026-03-01", "2024-02-29", r(475, 535)],
+    ["2024-02-29", "2022-02-28", r(415, 470)], ["2024-02-28", "2022-02-28", r(375, 425)], ["2028-02-29", "2026-02-28", r(475, 535)],
+    ["2033-01-02", "2031-01-01", r(475, 535)], ["2020-06-01", "2019-01-01", r(350, 400)],
   ];
-  for (const [bill, start, want] of cases) assert.deepEqual(defaultRates(bill, start), want, `${bill} vs ${start}`);
+  for (const [bill, start, want] of cases) assert.deepEqual(defaultRates(bill, start, CARD), want, `${bill} vs ${start}`);
   assert.equal(addYears("2024-02-29", 2), "2026-02-28");
   assert.equal(isLate("2026-02-28", "2024-02-29"), false);
 });
 
 test("testimony map: 435→490, 415→470, 400→450, 375→425, 350→400; unknown → null", () => {
-  for (const [s, t] of [[43_500, 49_000], [41_500, 47_000], [40_000, 45_000], [37_500, 42_500], [35_000, 40_000]]) assert.equal(testimonyFor(s), t);
-  assert.equal(testimonyFor(44_000), null);
+  for (const [s, t] of [[43_500, 49_000], [41_500, 47_000], [40_000, 45_000], [37_500, 42_500], [35_000, 40_000]]) assert.equal(testimonyFor(CARD, s), t);
+  assert.equal(testimonyFor(CARD, 44_000), null);
 });
 
 test("override for one person changes only that person's total line", () => {

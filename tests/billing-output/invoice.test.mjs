@@ -2,6 +2,7 @@
 // PostgREST as finalize.test.mjs and an in-memory storage adapter. Text is pulled out of the PDF with node:zlib only.
 // Synthetic fixtures; every name/figure below is invented.
 import { test } from "node:test";
+import { RATE_ROWS } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { inflateSync } from "node:zlib";
@@ -72,8 +73,9 @@ const act = (actid, actdate, acthrs, actwho, actdescription) => ({ actid, actcas
 const ATTY = { attyid: 41, attyfirmid: 51, attytitle: "Ms.", attyfirstname: "Rowan", attymiddlename: "Q", attylastname: "Testwood", attysuffix: null, attyesq: true };
 const FIRM = { frmid: 51, frmname: "Placeholder & Sample LLP", frmaddress1: "100 Example Way", frmaddress2: "Suite 9", frmcity: "Faketown", frmstate: "ZZ", frmzip: "00001" };
 const world = (o = {}) => fakeDb({
+  billing_rates: RATE_ROWS.map((r) => ({ ...r })),
   tblbills: o.bills ?? [bill(o.bill)],
-  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casecaption: o.caption === undefined ? "Superior Court of Nowhere No. X-1" : o.caption, caseatty: 41, casestartdate: "2026-01-10", billingalert: true, billingcc: null }],
+  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casecaption: o.caption === undefined ? "Superior Court of Nowhere No. X-1" : o.caption, caseatty: 41, casestartdate: "2025-01-10", billingalert: true, billingcc: null }],
   tblattorney: [{ ...ATTY, ...o.atty }],
   tblfirm: [{ ...FIRM, ...o.firm }],
   tblactivity: o.activity ?? [

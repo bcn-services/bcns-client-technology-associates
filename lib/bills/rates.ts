@@ -1,22 +1,23 @@
 /**
- * Default bill rates — the ONE place they live (lane global rule). Legacy 2026 values from
- * `modBillingAndServAuth.bas` TwoYearRateUpdate; guesses until Kris sends the rate card.
+ * Default bill rates, from the rate card admins edit at /bills/rates (table billing_rates, lib/bills/rate-card.ts).
  * Money is integer cents; billing factors are integer thousandths (numeric(8,3)). Pure: no DB, no clock.
  */
 
-export const STANDARD_RATE = 43_500;
-export const TESTIMONY_RATE = 49_000;
-/** Once the bill date is more than 2 years after `casestartdate`. */
-export const LATE_STANDARD_RATE = 47_500;
-export const LATE_TESTIMONY_RATE = 53_500;
+/** One rate period: applies from `from` until the next row's `from`. Cents. */
+export type RateRow = { from: string; standard: number; testimony: number };
+/** Sorted by `from`, oldest first; never empty (loadRateCard throws on an empty table). */
+export type RateCard = readonly RateRow[];
 
-/** Legacy testimony map: standard → testimony, for a standard rate an admin types. 475→535 is the VBA's 2-year pair. */
-const TESTIMONY_FOR: Readonly<Record<number, number>> = {
-  47_500: 53_500, 43_500: 49_000, 41_500: 47_000, 40_000: 45_000, 37_500: 42_500, 35_000: 40_000,
-};
-/** Testimony rate for a standard rate, or null when the legacy map has no pair for it. */
-export const testimonyFor = (standardCents: number): number | null =>
-  Object.hasOwn(TESTIMONY_FOR, standardCents) ? TESTIMONY_FOR[standardCents]! : null;
+/** The row in force on a date; a date before the first row uses the first row. */
+export function rateOn(card: RateCard, date: string): RateRow {
+  const row = card.filter((r) => r.from <= date.slice(0, 10)).at(-1) ?? card[0];
+  if (!row) throw new Error("the rate card is empty");
+  return row;
+}
+
+/** The testimony rate paired with a standard rate on the card (the newest pair), or null when the card has none. */
+export const testimonyFor = (card: RateCard, standardCents: number): number | null =>
+  card.filter((r) => r.standard === standardCents).at(-1)?.testimony ?? null;
 
 /**
  * VBA `DateAdd("yyyy", n, d)` on a yyyy-mm-dd string: same month and day n years on; Feb 29 in a
@@ -34,10 +35,11 @@ export function addYears(date: string, n: number): string {
 export const isLate = (billDate: string, caseStartDate: string): boolean =>
   billDate.slice(0, 10) > addYears(caseStartDate, 2);
 
-export const defaultRates = (billDate: string, caseStartDate: string): { standard: number; testimony: number } =>
-  isLate(billDate, caseStartDate)
-    ? { standard: LATE_STANDARD_RATE, testimony: LATE_TESTIMONY_RATE }
-    : { standard: STANDARD_RATE, testimony: TESTIMONY_RATE };
+/** The rate of the case's start date; once the case is over 2 years old on the bill date, the rate of the bill date. */
+export function defaultRates(billDate: string, caseStartDate: string, card: RateCard): { standard: number; testimony: number } {
+  const { standard, testimony } = rateOn(card, isLate(billDate, caseStartDate) ? billDate : caseStartDate);
+  return { standard, testimony };
+}
 
 /** floor(a / b) for safe integers, exact (no float division). b > 0. */
 export const floorDiv = (a: number, b: number): number => (a - (((a % b) + b) % b)) / b;

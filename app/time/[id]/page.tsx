@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/db/client";
-import { NOT_LINKED, errorMessage, isEditable, loadEntry, type Db } from "@/lib/time/entries";
+import { NOT_LINKED, caseFrom, caseTimeUrl, errorMessage, isEditable, loadEntry, type Db } from "@/lib/time/entries";
 import { commonItems, personInitials } from "@/lib/time/common";
 import { deleteEntry, updateEntry } from "../actions";
 import { EntryForm } from "../entry-form";
@@ -15,10 +15,11 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default async function TimeEntryPage({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
   const session = await requireSession();
   const error = first(searchParams.error);
+  const from = caseFrom(searchParams.from);
   // A refused action lands here with ?error=; show it even when the row renders read-only or not at all.
   const shell = (body: React.ReactNode, showError = true) => (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
-      <p className="text-sm"><Link href="/time" className="text-slate-700 underline">← Time</Link></p>
+      <p className="text-sm"><Link href={from ? caseTimeUrl(from) : "/time"} className="text-slate-700 underline">{from ? `← Case ${from}` : "← Time"}</Link></p>
       <h1 className="text-xl font-semibold">Time entry</h1>
       {showError && error && <p role="alert" className="text-sm text-red-700">{errorMessage(error)}</p>}
       {body}
@@ -48,8 +49,9 @@ export default async function TimeEntryPage({ params, searchParams }: { params: 
   return shell(
     <>
       {who}
-      <EntryForm items={items} values={values} error={error ? errorMessage(error) : undefined} action={updateEntry.bind(null, row.actid)} submitLabel="Save" orig={orig} />
+      <EntryForm from={from} items={items} values={values} error={error ? errorMessage(error) : undefined} action={updateEntry.bind(null, row.actid)} submitLabel="Save" orig={orig} />
       <form action={deleteEntry.bind(null, row.actid)}>
+        {from && <input type="hidden" name="from" value={from} />}
         <button type="submit" className="rounded border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50">Delete</button>
       </form>
     </>,

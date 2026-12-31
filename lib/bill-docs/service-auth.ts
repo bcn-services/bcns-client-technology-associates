@@ -17,6 +17,7 @@ import { createServerClient, DbNotConfiguredError } from "@/lib/db/client";
 import { STORAGE_BUCKET } from "@/lib/storage";
 import { firstFreeName, loadNewBill } from "@/lib/bills/create";
 import { defaultRates } from "@/lib/bills/rates";
+import { loadRateCard } from "@/lib/bills/rate-card";
 import { fmtHours, thousandths } from "@/lib/time/week";
 import { NEW_SA_STATUS, saContact, saFileBase, saKey, saSubject, shortDate } from "@/lib/cases/service-auths";
 import { INK, W, H, L, R, wrap, openDoc, drawLetterhead, mdyy, dollars, type TextFn } from "./pdf";
@@ -30,9 +31,10 @@ export type SaDoc = {
 
 /** What the SA prints, or null when the case doesn't exist. `now` → the firm's today. */
 export async function loadSaDoc(db: Db, caseId: number, now: Date): Promise<SaDoc | null> {
-  const [nb, k] = await Promise.all([
+  const [nb, k, card] = await Promise.all([
     loadNewBill(db, caseId, now),
     db.from("tblcase").select("casetitle, casecaption, casestartdate, caseatty").eq("caseid", caseId).maybeSingle(),
+    loadRateCard(db),
   ]);
   if (k.error) throw new Error(`tblcase read: ${k.error.message}`);
   if (!nb || !k.data) return null;
@@ -51,7 +53,7 @@ export async function loadSaDoc(db: Db, caseId: number, now: Date): Promise<SaDo
     contact: saContact(a?.data?.attyfirstname, a?.data?.attylastname, f?.data?.frmphone),
     firm: String(f?.data?.frmname ?? "").trim(),
     attyLast: String(a?.data?.attylastname ?? "").trim(),
-    rateCents: defaultRates(nb.today, k.data.casestartdate ?? nb.today).standard,
+    rateCents: defaultRates(nb.today, k.data.casestartdate ?? nb.today, card).standard,
     rows,
     hoursMilli: rows.reduce((t, r) => t + r.hrs, 0),
   };

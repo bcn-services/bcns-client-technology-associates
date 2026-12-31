@@ -6,7 +6,7 @@
  *   2. insert the lines 1..n (one INSERT: all or nothing);
  *   3. insert failed → delete this bill's lines and release the claim (restore hours/balance), guarded on our stamp.
  * Only a bill `canFinalizeBill` allows is priced (not revised, not closed). A fingerprint of everything the page priced
- * from (activity ids + hours, funds, factors, dates, prefill, notice, revision) is posted back and recomputed; any
+ * from (activity ids + hours, funds, factors, rate card, dates, prefill, notice, revision) is posted back and recomputed; any
  * difference → stale. The admin's typed edits are not in it.
  */
 import { createHash } from "node:crypto";
@@ -14,6 +14,7 @@ import type { Db } from "@/lib/time/entries";
 import { thousandths } from "@/lib/time/week";
 import { toCents } from "@/lib/expenses/list";
 import { canFinalizeBill } from "./rules";
+import { loadRateCard } from "./rate-card";
 import { BillInputError } from "./edit";
 import type { NoticeDeps } from "./notice";
 import { BillLineError, billHours, creditsForBill, priceBill, summarize, type BillLine, type LineKind, type PricingInput, type PricingWarning } from "./lines";
@@ -118,7 +119,7 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
   if (rev.error) throw new Error(`tblbills read: ${rev.error.message}`);
   const revised = (rev.data ?? []).length > 0;
   const open = canFinalizeBill(bill, revised);
-  const [kase, stored, names, acts, funds, prev, prevLines] = await Promise.all([
+  const [kase, stored, names, acts, funds, prev, prevLines, card] = await Promise.all([
     db.from("tblcase").select("casetitle, casestartdate, billingalert, billingcc").eq("caseid", bill.billcaseid).maybeSingle(),
     storedLines(db, billid),
     all<{ personid: number; initials: string; billingfactor: number | string; billseparately: boolean }>(
@@ -132,6 +133,7 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
     open && bill.supersedesbillid !== null
       ? db.from("tblbills").select("billtype").eq("billid", bill.supersedesbillid).maybeSingle() : null,
     open && bill.supersedesbillid !== null ? storedLines(db, bill.supersedesbillid) : [],
+    open ? loadRateCard(db) : [],
   ]);
   if (kase.error) throw new Error(`tblcase read: ${kase.error.message}`);
   if (prev?.error) throw new Error(`tblbills read: ${prev.error.message}`);
@@ -151,6 +153,7 @@ export async function loadFinalize(db: Db, billid: number): Promise<FinalizeData
       billType,
       billDate: bill.billdate,
       caseStartDate: kase.data?.casestartdate ?? bill.billdate,
+      card,
       activity: acts.map((a) => ({ date: a.actdate, description: a.actdescription ?? "", hours: thousandths(a.acthrs), personid: a.actwho, id: a.actid })),
       factors,
       separate: names.filter((n) => n.billseparately === true && seen.has(n.personid)).map((n) => n.personid),
