@@ -5,8 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { priceBill, timeRows, lineAmount, summarize, totalLine, creditsForBill, billHours, BillLineError } from "../../lib/bills/lines.ts";
 import { defaultRates, personRate, addYears, testimonyFor } from "../../lib/bills/rates.ts";
+import { CARD } from "./rate-card-fixture.mjs";
 
-const base = { billDate: "2026-03-10", caseStartDate: "2025-01-05", activity: [], factors: {}, funds: [] };
+const base = { card: CARD, billDate: "2026-03-10", caseStartDate: "2025-01-05", activity: [], factors: {}, funds: [] };
 const L = (kind, linedate, description, personid, hours, rate, amount) => ({ kind, linedate, description, personid, hours, rate, amount });
 
 // Two people: 1 at factor 1.000, 2 at 0.333. Rows and funds deliberately out of date order.
@@ -109,26 +110,26 @@ test("person rate: standard × billingfactor rounds half-up to whole cents befor
   assert.equal(lineAmount(1250, r), 18_100, "stored rate × hours reproduces the line");
 });
 
-test("two years: exactly 2y → $435/$490; 2y + 1 day → $475/$535", () => {
-  assert.deepEqual(defaultRates("2026-03-10", "2024-03-10"), { standard: 43_500, testimony: 49_000 });
-  assert.deepEqual(defaultRates("2026-03-11", "2024-03-10"), { standard: 47_500, testimony: 53_500 });
+test("two years: 2024 start: exactly 2y → $415/$470; 2y + 1 day → $475/$535", () => {
+  assert.deepEqual(defaultRates("2026-03-10", "2024-03-10", CARD), { standard: 41_500, testimony: 47_000 });
+  assert.deepEqual(defaultRates("2026-03-11", "2024-03-10", CARD), { standard: 47_500, testimony: 53_500 });
   const t = (billDate) => priceBill({ ...base, billType: "trial", billDate, caseStartDate: "2024-03-10" }).balance;
-  assert.equal(t("2026-03-10"), 848_000);
+  assert.equal(t("2026-03-10"), 812_000); // 415*8 + 470*10 + 100 = 8,120
   assert.equal(t("2026-03-11"), 925_000); // 475*8 + 535*10 + 100 = 9,250
 });
 
 test("two years, leap day: Feb 29 start → anniversary Feb 28 (VBA DateAdd); Feb 28 start → bill on Feb 29 is late", () => {
   assert.equal(addYears("2024-02-29", 2), "2026-02-28");
   assert.equal(addYears("2024-02-29", 4), "2028-02-29");
-  assert.equal(defaultRates("2026-02-28", "2024-02-29").standard, 43_500);
-  assert.equal(defaultRates("2026-03-01", "2024-02-29").standard, 47_500);
-  assert.equal(defaultRates("2024-02-28", "2022-02-28").standard, 43_500);
-  assert.equal(defaultRates("2024-02-29", "2022-02-28").standard, 47_500);
+  assert.equal(defaultRates("2026-02-28", "2024-02-29", CARD).standard, 41_500);
+  assert.equal(defaultRates("2026-03-01", "2024-02-29", CARD).standard, 47_500);
+  assert.equal(defaultRates("2024-02-28", "2022-02-28", CARD).standard, 37_500);
+  assert.equal(defaultRates("2024-02-29", "2022-02-28", CARD).standard, 41_500);
 });
 
-test("two years compares the BILL date, not today: an old bill on an old case keeps $435", () => {
+test("two years compares the BILL date, not today: an old bill on an old case keeps its start-date rate, $350", () => {
   const p = priceBill({ ...base, billType: "depoprep", billDate: "2021-06-01", caseStartDate: "2020-01-01" });
-  assert.equal(p.lines[1].rate, 43_500);
+  assert.equal(p.lines[1].rate, 35_000);
 });
 
 test("timesheet uses the 2-year standard × factor", () => {
@@ -138,7 +139,7 @@ test("timesheet uses the 2-year standard × factor", () => {
 });
 
 test("testimony map: 435→490, 415→470, 400→450, 375→425, 350→400, 475→535; unknown → null", () => {
-  assert.deepEqual([43_500, 41_500, 40_000, 37_500, 35_000, 47_500, 39_900].map(testimonyFor), [49_000, 47_000, 45_000, 42_500, 40_000, 53_500, null]);
+  assert.deepEqual([43_500, 41_500, 40_000, 37_500, 35_000, 47_500, 39_900].map((c) => testimonyFor(CARD, c)), [49_000, 47_000, 45_000, 42_500, 40_000, 53_500, null]);
 });
 
 test("override for one person changes only that person's line", () => {

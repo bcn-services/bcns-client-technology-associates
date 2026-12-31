@@ -10,7 +10,7 @@
  *  A renderer prints a money column for every row with amount ≠ 0; `rate === null` alone does NOT mean detail.
  * Every field is plain data, so an admin-edited description / hours / amount (item 3) round-trips.
  */
-import { defaultRates, floorDiv, personRate, safeProduct } from "./rates";
+import { defaultRates, floorDiv, personRate, safeProduct, type RateCard } from "./rates";
 
 export type LineKind = "charge" | "estimate" | "credit" | "expense";
 export type BillLine = {
@@ -27,6 +27,8 @@ export type PricingInput = {
   billType: string;
   billDate: string;
   caseStartDate: string;
+  /** The saved rate periods (loadRateCard); the default rates come from here. */
+  card: RateCard;
   /** The bill's activity rows; hours in thousandths. `id` (actid) breaks date ties so line order is stable. */
   activity: { date: string; description: string; hours: number; personid: number | null; id?: number }[];
   /** personid → billingfactor in thousandths (1.000 → 1000). */
@@ -175,7 +177,7 @@ export function billLines(input: PricingInput): BillLine[] {
 }
 
 function pricedLines(input: PricingInput): { lines: BillLine[]; warnings?: PricingWarning[] } {
-  const { standard, testimony } = defaultRates(input.billDate, input.caseStartDate);
+  const { standard, testimony } = defaultRates(input.billDate, input.caseStartDate, input.card);
   const only = (lines: BillLine[]) => ({ lines });
   switch (input.billType) {
     case "blank":

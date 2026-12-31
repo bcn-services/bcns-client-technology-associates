@@ -2,6 +2,7 @@
 // (runFinalize + real requireSession) over a stateful fake PostgREST. `hook(table, q, tables)` runs just before each
 // statement, so a test can play a concurrent writer or fail the line insert. Synthetic fixtures; literals only.
 import { test } from "node:test";
+import { RATE_ROWS } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import React from "react";
@@ -75,8 +76,9 @@ const bill = (o = {}) => ({
 });
 const act = (actid, actdate, acthrs, actwho, actbillid = B) => ({ actid, actcaseid: CASE, actdate, actdescription: `Work ${actid}`, acthrs, actwho, actbilled: true, actbillid });
 const world = (o = {}, hook) => fakeDb({
+  billing_rates: RATE_ROWS.map((r) => ({ ...r })),
   tblbills: [bill(o.bill)],
-  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casestartdate: "2026-01-10", billingalert: o.alert ?? false, billingcc: null }],
+  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casestartdate: "2025-01-10", billingalert: o.alert ?? false, billingcc: null }],
   tblactivity: o.activity ?? [act(21, "2026-08-10", "2.000", 1), act(22, "2026-08-11", "1.500", 2)],
   tblbillingnames: [{ personid: 1, initials: "KJS", billingfactor: "1.000", billseparately: true }, { personid: 2, initials: "JON", billingfactor: "0.750", billseparately: true }],
   tblfundsrcvd: o.funds ?? [],

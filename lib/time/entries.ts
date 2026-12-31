@@ -31,6 +31,10 @@ export function errorMessage(code: string): string {
   return MESSAGES[code] ?? "Save failed; the entry was not added.";
 }
 
+/** `from` on /time/<id>: the case page the user came from. Digits only, so it can never redirect anywhere else. */
+export const caseFrom = (v: unknown): string | undefined => (typeof v === "string" && /^\d{1,9}$/.test(v) ? v : undefined);
+export const caseTimeUrl = (caseId: string, done?: "saved" | "deleted"): string => `/cases/${caseId}${done ? `?time=${done}` : ""}#time-panel`;
+
 export type EntryInput = { caseId: string; date: string; hours: string; description: string };
 
 /**

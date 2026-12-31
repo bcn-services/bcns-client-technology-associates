@@ -32,7 +32,7 @@ const cleanup = async () => {
 const newCase = async () => {
   const src = ok(await db.from("tblcase").select("*").eq("caseid", 90001).single());
   const id = nextCase++;
-  ok(await db.from("tblcase").insert({ ...src, caseid: id, casestartdate: "2026-01-10", billingalert: false, billingcc: null }));
+  ok(await db.from("tblcase").insert({ ...src, caseid: id, casestartdate: "2025-01-10", billingalert: false, billingcc: null }));
   return id;
 };
 const addBill = async (c, o = {}) => ok(await db.from("tblbills").insert({ billcaseid: c, billdate: "2026-09-01", billhours: 0, billbalance: 0, billtype: "timesheet", billnotice: "1st", ...o }).select("billid").single()).billid;

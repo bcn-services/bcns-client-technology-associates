@@ -5,6 +5,7 @@
  * read /cases/service-auths after each. Invented cases 993701/993702; rows, objects and users removed in after().
  */
 import { test, before, after } from "node:test";
+import { CARD } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -126,7 +127,7 @@ for (const [who, u] of Object.entries(USERS)) {
       assert.ok(readFileSync(file).equals(obj), "downloaded bytes = the stored object named by srvauthfile");
       const text = execFileSync("pdftotext", [file, "-"], { encoding: "utf8" }).replace(/\s+/g, " ");
       for (const s of [`Court of Samples / Nobody v. Example / #${u.caseid}`, "Pat Quillon, Esq. / (000) 555-0142", "Invented Partners PLLC",
-        `$${defaultRates(today, "2026-01-10").standard / 100}/hr`, "8/20/26", "Inspected invented widget", "1.50", "8/21/26", "Wrote placeholder findings", "0.75"])
+        `$${defaultRates(today, "2026-01-10", CARD).standard / 100}/hr`, "8/20/26", "Inspected invented widget", "1.50", "8/21/26", "Wrote placeholder findings", "0.75"])
         assert.ok(text.includes(s), `PDF missing "${s}"`);
       assert.ok(!text.includes("QA BILLED ROW"), "billed row printed");
     }

@@ -211,7 +211,7 @@ export default async function CaseRecordPage({ params, searchParams }: { params:
           email={session.role === "admin" ? <CaseEmailBill caseId={id} /> : null} />
         <CaseFundsPanel caseId={id} />
         <CaseExpensesPanel caseId={id} />
-        <TimePanel caseId={id} />
+        <TimePanel caseId={id} viewer={session} done={first(searchParams.time)} />
         <CaseDocumentsPanel caseId={id} />
       </div>
     </main>

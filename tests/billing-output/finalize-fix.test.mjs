@@ -2,6 +2,7 @@
 // "finalized with missing lines" detector + Revise recovery, the edit lock inside the update filter, and the
 // column caps checked before the claim. Real action bodies over a stateful fake PostgREST; synthetic fixtures only.
 import { test } from "node:test";
+import { CARD, RATE_ROWS } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import React from "react";
@@ -81,8 +82,9 @@ const bill = (o = {}) => ({
 });
 const act = (actid, actdate, acthrs, actwho, actbillid = B) => ({ actid, actcaseid: CASE, actdate, actdescription: `Work ${actid}`, acthrs, actwho, actbilled: true, actbillid });
 const world = (o = {}, hook) => fakeDb({
+  billing_rates: RATE_ROWS.map((r) => ({ ...r })),
   tblbills: [bill(o.bill), ...(o.bills ?? [])],
-  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casestartdate: "2026-01-10", billingalert: false, billingcc: null, caseatty: null }],
+  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture", casestartdate: "2025-01-10", billingalert: false, billingcc: null, caseatty: null }],
   tblactivity: o.activity ?? [act(31, "2026-08-10", "2.000", 1), act(32, "2026-08-11", "1.500", 2)],
   tblbillingnames: [{ personid: 1, initials: "KJS", billingfactor: "1.000", billseparately: true }, { personid: 2, initials: "JON", billingfactor: "0.750", billseparately: true }],
   tblfundsrcvd: [],
@@ -257,7 +259,7 @@ test("edit race: a finalize lands between the edit's lock read and its update �
 });
 
 test("caps: rate 99,999,999.99 fits, 100,000,000.00 → too-large before any write; group hours / bill hours past numeric(9,3) → too-large", async () => {
-  const ts = { billType: "timesheet", input: { billType: "timesheet", billDate: "2026-09-01", caseStartDate: "2026-01-10",
+  const ts = { billType: "timesheet", input: { billType: "timesheet", billDate: "2026-09-01", caseStartDate: "2025-01-10", card: CARD,
     activity: [{ date: "2026-08-10", description: "w", hours: 1, personid: 1 }], factors: { 1: 1000 }, funds: [] }, model: { groups: [], flats: [] } };
   const typed = (rate) => (k) => (k.startsWith("line.") ? "1" : rate);
   assert.equal(finalLines(ts, typed("99999999.99")).at(-1).rate, 9_999_999_999);

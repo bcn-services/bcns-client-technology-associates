@@ -2,6 +2,7 @@
 // the invoice refactor (byte-identical to the pre-item-7 renderer), no email path, no pdf-lib in the SA rules module.
 // Fake PostgREST + in-memory store; PDF text read with node:zlib. Every name/figure below is invented.
 import { test, after } from "node:test";
+import { CARD, RATE_ROWS } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -76,7 +77,8 @@ function pdfText(buf) {
 const CASE = 993711, OTHER = 993712;
 const NOW = new Date("2026-09-30T16:00:00Z"); // firm today 2026-09-30
 const act = (actid, actdate, acthrs, actdescription, o = {}) => ({ actid, actcaseid: CASE, actdate, actdescription, acthrs, actwho: 1, actbilled: false, actbillid: null, ...o });
-const world = ({ start = "2026-02-01", last = "Quillon", sas = [] } = {}) => fakeDb({
+const world = ({ start = "2025-02-01", last = "Quillon", sas = [] } = {}) => fakeDb({
+  billing_rates: RATE_ROWS.map((r) => ({ ...r })),
   tblcase: [{ caseid: CASE, casetitle: "Nobody v. Example/Holdings", casecaption: "Court of Samples No. Z-9", casestartdate: start, caseatty: 61, billingalert: false, billingcc: null },
     { caseid: OTHER, casetitle: "Other v. Case", casecaption: "Cap", casestartdate: start, caseatty: 61, billingalert: false, billingcc: null }],
   tblattorney: [{ attyid: 61, attyfirstname: "Pat", attylastname: last, attyfirmid: 71 }],
@@ -107,7 +109,7 @@ test("Create SA: PDF has caption, case #, rate, each unbilled row (not billed/ot
   assert.equal(row.srvauthfile, r.srvauthfile);
   assert.deepEqual([...store.files.keys()], [`service-auths/${CASE}/${row.srvauthfile}.pdf`]);
   const text = pdfText(store.files.get(SA.saKey(CASE, row.srvauthfile)));
-  const rate = defaultRates("2026-09-30", "2026-02-01").standard;
+  const rate = defaultRates("2026-09-30", "2025-02-01", CARD).standard;
   for (const s of ["Court of Samples No. Z-9 / Nobody v. Example-Holdings / #993711", "Pat Quillon, Esq. / (000) 555-0142", "Invented Partners PLLC",
     `$${rate / 100}/hr`, "9/2/26", "Inspected invented widget", "1.50", "9/3/26", "Wrote placeholder findings", "0.75", "9/30/2026"])
     assert.ok(text.includes(s), `PDF missing "${s}"`);
@@ -115,7 +117,7 @@ test("Create SA: PDF has caption, case #, rate, each unbilled row (not billed/ot
 });
 
 test("Create SA: rate is the item-2 default for today — a case past its late date prints the late rate", async () => {
-  const late = defaultRates("2026-09-30", "2022-01-01").standard, std = defaultRates("2026-09-30", "2026-02-01").standard;
+  const late = defaultRates("2026-09-30", "2022-01-01", CARD).standard, std = defaultRates("2026-09-30", "2025-02-01", CARD).standard;
   assert.notEqual(late, std);
   const store = fakeStore();
   const r = await doc.createServiceAuth(world({ start: "2022-01-01" }), store, CASE, NOW, CFG);

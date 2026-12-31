@@ -9,7 +9,7 @@
  * lines (`f.<k>.desc` / `.amount`: the retainer charge, the trial expense). Kinds and dates come from the base.
  */
 import { billHours, priceBill, summarize, timeRows, totalLine, type BillLine, type PricingInput } from "./lines";
-import { testimonyFor } from "./rates";
+import { testimonyFor, type RateCard } from "./rates";
 import { fmtCents } from "@/lib/expenses/list";
 
 export type Group = { rate: number; items: { description: string; hours: number }[] };
@@ -68,6 +68,31 @@ export const rateKey = (personid: number | null): string => `rate.${personid ?? 
 
 /** A time record's invoice-line box key. */
 export const lineKey = (key: number): string => `line.${key}`;
+
+/**
+ * New invoice line numbers for the ticked records, as form values. "group": one number that no unticked record uses, so
+ * nothing joins by accident. "separate": each record gets its own unused number. A record keeps its number when it can.
+ */
+export function renumber(input: PricingInput, v: Record<string, string>, ticked: ReadonlySet<number>, how: "group" | "separate"): Record<string, string> {
+  const rows = timeRows(input);
+  const typed = (key: number) => { const raw = (v[lineKey(key)] ?? "").trim(); return /^\d{1,6}$/.test(raw) ? Number(raw) : null; };
+  const used = new Set(rows.filter((r) => !ticked.has(r.key)).map((r) => typed(r.key)));
+  const free = (want: number | null) => {
+    if (want !== null && !used.has(want)) return want;
+    let n = 1;
+    while (used.has(n)) n++;
+    return n;
+  };
+  const out: Record<string, string> = {};
+  let shared: number | null = null;
+  for (const { key } of rows.filter((r) => ticked.has(r.key))) {
+    const n: number = how === "group" && shared !== null ? shared : free(typed(key));
+    shared = n;
+    if (how === "separate") used.add(n);
+    out[lineKey(key)] = String(n);
+  }
+  return out;
+}
 
 /**
  * The shared line's starting rate on a revision: the superseded bill's own shared total when it has one. An old-style
@@ -224,10 +249,10 @@ export function initialValues(base: FinalizeBase, prior: Map<number | null, numb
   return v;
 }
 
-/** Trial: the testimony box follows a typed standard rate through the legacy map; "" (must be typed) when unmapped. */
-export function testimonyText(standard: string): string {
+/** Trial: the testimony box follows a typed standard rate through the rate card; "" (must be typed) when the card has no pair. */
+export function testimonyText(card: RateCard, standard: string): string {
   const c = parseCents(standard);
-  const t = c === null ? null : testimonyFor(c);
+  const t = c === null ? null : testimonyFor(card, c);
   return t === null ? "" : centsText(t);
 }
 

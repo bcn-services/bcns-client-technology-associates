@@ -1,6 +1,7 @@
 // QA edge cases for the Dec 28 billing tickets: every time record is billed exactly once under any mix of
 // factors / separate people / invoice line numbers, and factor-1.000 hours reach the invoice as entered.
 import { test } from "node:test";
+import { CARD } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 
 const { priceBill, timeRows, lineAmount } = await import("../../lib/bills/lines.ts");
@@ -12,7 +13,7 @@ let seed = 20261228;
 const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
 
 const input = (activity, extra = {}) => ({
-  billType: "timesheet", billDate: "2026-12-01", caseStartDate: "2026-01-01",
+  billType: "timesheet", billDate: "2026-12-01", caseStartDate: "2025-01-01", card: CARD,
   factors: { 1: 1000, 2: 750, 3: 500, 4: 1333 }, funds: [], separate: [3, 4], activity, ...extra,
 });
 

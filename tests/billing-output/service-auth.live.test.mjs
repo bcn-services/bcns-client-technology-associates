@@ -86,7 +86,7 @@ test("done-when: Create SA stores a PDF with caption, case #, rate and each unbi
   assert.deepEqual([row.srvauthcaseid, String(row.srvauthdate).slice(0, 10), Number(row.srvauthhours), row.srvauthstatus, row.srvauthfile, row.srvdateapproved],
     [CASE, today, 3.25, "Awaiting Approval", `${base}-0`, null]);
   const text = pdfText(await stored(saKey(CASE, row.srvauthfile)));
-  for (const s of ["Live Sample Caption / Live v. Fixture / #992701", "Rowan O'Test-wood, Esq. / (000) 555-0100", "$435/hr",
+  for (const s of ["Live Sample Caption / Live v. Fixture / #992701", "Rowan O'Test-wood, Esq. / (000) 555-0100", "$475/hr",
     "8/10/26", "Reviewed invented deposition", "2.00", "8/11/26", "Drafted sample memo", "1.25"]) assert.ok(text.includes(s), `missing "${s}"`);
   assert.ok(!text.includes("ALREADY BILLED"));
 

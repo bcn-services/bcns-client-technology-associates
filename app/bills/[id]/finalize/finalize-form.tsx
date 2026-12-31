@@ -4,12 +4,13 @@ import { useState } from "react";
 import { SaSubmit } from "@/app/cases/[id]/sa-submit";
 import { summarize, timeRows, type BillLine } from "@/lib/bills/lines";
 import {
-  MAX_ITEMS, centsText, finalLines, finalizeErrorMessage, hoursText, lineKey, rateKey, testimonyText, timesheetTotals, type FinalizeBase,
+  MAX_ITEMS, centsText, finalLines, finalizeErrorMessage, hoursText, lineKey, rateKey, renumber, testimonyText, timesheetTotals, type FinalizeBase,
 } from "@/lib/bills/finalize-model";
 import { fmtCents } from "@/lib/expenses/list";
 import { LinesTable } from "./lines-table";
 
 const input = "rounded border border-slate-300 px-2 py-1";
+const btn = `${input} disabled:cursor-not-allowed disabled:opacity-50`;
 
 /**
  * Finalize form: every box is controlled, and the preview + total run the same `finalLines` → `summarize` the server
@@ -26,10 +27,11 @@ export function FinalizeForm({ base, initial, initials, unsaved, superseded, fin
   action: (formData: FormData) => void | Promise<void>;
 }) {
   const [v, setV] = useState(initial);
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
   const set = (k: string, val: string) => setV((cur) => {
     const next = { ...cur, [k]: val };
-    // Trial: the testimony group follows a typed standard rate through the legacy map; blank when unmapped (type one).
-    if (base.billType === "trial" && k === "g.0.rate") next["g.1.rate"] = testimonyText(val);
+    // Trial: the testimony group follows a typed standard rate through the rate card; blank when it has no pair (type one).
+    if (base.billType === "trial" && k === "g.0.rate") next["g.1.rate"] = testimonyText(base.input.card, val);
     return next;
   });
   const box = (k: string, label: string, hint?: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => {
@@ -42,6 +44,11 @@ export function FinalizeForm({ base, initial, initials, unsaved, superseded, fin
       </span>
     );
   };
+
+  const records = base.billType === "timesheet" ? timeRows(base.input) : [];
+  const tick = (key: number, on: boolean) => setTicked((cur) => { const next = new Set(cur); if (on) next.add(key); else next.delete(key); return next; });
+  const apply = (how: "group" | "separate") => { setV((cur) => ({ ...cur, ...renumber(base.input, cur, ticked, how) })); setTicked(new Set()); };
+  const mixed = new Set(records.filter((r) => ticked.has(r.key)).map((r) => r.group)).size > 1;
 
   let lines: BillLine[] | null = null;
   let problem: string | null = null;
@@ -56,26 +63,38 @@ export function FinalizeForm({ base, initial, initials, unsaved, superseded, fin
   return (
     <form action={action} data-testid="finalize-form" className="space-y-4">
       <input type="hidden" name="fingerprint" value={fingerprint} />
-      {base.billType === "timesheet" && base.input.activity.length > 0 && (
-        <fieldset className="space-y-2 rounded border border-slate-200 p-3">
+      {records.length > 0 && (
+        <fieldset className="min-w-0 space-y-2 rounded border border-slate-200 p-3">
           <legend className="px-1 text-sm font-semibold">Time records</legend>
-          <p className="text-xs text-slate-500">Records given the same invoice line number print as one line.
+          <p className="text-xs text-slate-500">Tick the records to combine, then click Group into one line. Records with the same invoice line number print as one line.
             {superseded && ` Line numbers from bill #${superseded.billid} are not carried over; set them again.`}</p>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <button type="button" onClick={() => apply("group")} disabled={ticked.size < 2 || mixed} aria-describedby="fin-group-hint" className={btn}>Group into one line</button>
+            <button type="button" onClick={() => apply("separate")} disabled={!ticked.size} className={btn}>Separate</button>
+            <span id="fin-group-hint" role="status" className={mixed ? "text-amber-800" : "text-slate-500"}>
+              {mixed ? "These records can't share a line: one of these people is billed separately." : ticked.size ? `${ticked.size} ticked` : "No records ticked"}
+            </span>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="finalize-records">
               <thead>
                 <tr className="text-left text-slate-500">
-                  <th className="pr-3">Date</th><th className="pr-3">Initials</th><th className="pr-3">Description</th>
+                  <th className="pr-3"><span className="sr-only">Tick</span></th><th className="pr-3">Date</th><th className="pr-3">Initials</th><th className="pr-3">Description</th>
                   <th className="pr-3 text-right">Worked</th><th className="pr-3 text-right">Factor</th><th className="pr-3 text-right">Billed</th>
                   <th>Invoice line</th>
                 </tr>
               </thead>
               <tbody>
-                {timeRows(base.input).map((r, i) => {
+                {records.map((r, i) => {
                   const who = (r.personid !== null && initials[r.personid]) || "unknown person";
                   const k = lineKey(r.key);
                   return (
                     <tr key={r.key}>
+                      <td className="pr-3">
+                        <input type="checkbox" checked={ticked.has(r.key)} onChange={(e) => tick(r.key, e.target.checked)}
+                          onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} // Enter would finalize the bill
+                          aria-label={`Tick record ${i + 1}: ${who} ${r.date}`} />
+                      </td>
                       <td className="pr-3">{r.date}</td>
                       <td className="pr-3">{who}</td>
                       <td className="pr-3">{r.description}</td>

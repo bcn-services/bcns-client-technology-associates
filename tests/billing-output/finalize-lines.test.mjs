@@ -1,5 +1,6 @@
 // Ticket 3 on the finalize path: the typed "Invoice line" numbers, the group refusal and the revision rate prefill.
 import { test } from "node:test";
+import { CARD } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 
 const { finalLines, initialValues, unsavedRates } = await import("../../lib/bills/finalize-model.ts");
@@ -11,7 +12,7 @@ const activity = [
 ];
 const base = {
   billType: "timesheet", model: { groups: [], flats: [] },
-  input: { billType: "timesheet", billDate: "2026-09-01", caseStartDate: "2026-01-10", activity,
+  input: { billType: "timesheet", billDate: "2026-09-01", caseStartDate: "2025-01-10", card: CARD, activity,
     factors: { 1: 1000, 2: 500, 3: 800 }, separate: [3], funds: [] },
 };
 const lines = (form) => finalLines(base, (k) => ({ "rate.none": "400.00", "rate.3": "300.00", "line.1": "1", "line.2": "2", "line.3": "3", ...form })[k] ?? "");

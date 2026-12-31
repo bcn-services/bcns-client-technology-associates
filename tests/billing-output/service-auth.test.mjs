@@ -2,6 +2,7 @@
 // (lib/cases/service-auths.ts saveServiceAuth). Fake PostgREST + in-memory store; PDF text read with node:zlib only.
 // Synthetic fixtures; every name/figure below is invented.
 import { test } from "node:test";
+import { RATE_ROWS } from "./rate-card-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
@@ -74,7 +75,8 @@ const CASE = 992701;
 const NOW = new Date("2026-09-30T16:00:00Z"); // firm today 2026-09-30
 const act = (actid, actdate, acthrs, actdescription, billed = {}) => ({ actid, actcaseid: CASE, actdate, actdescription, acthrs, actwho: 1, actbilled: false, actbillid: null, ...billed });
 const world = (o = {}) => fakeDb({
-  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture/Co", casecaption: "Sample Caption", casestartdate: o.start ?? "2026-01-10", caseatty: 41, billingalert: false, billingcc: null }],
+  billing_rates: RATE_ROWS.map((r) => ({ ...r })),
+  tblcase: [{ caseid: CASE, casetitle: "Invented v. Fixture/Co", casecaption: "Sample Caption", casestartdate: o.start ?? "2025-01-10", caseatty: 41, billingalert: false, billingcc: null }],
   tblattorney: [{ attyid: 41, attyfirstname: "Rowan", attylastname: "O'Test-wood", attyfirmid: 51 }],
   tblfirm: [{ frmid: 51, frmname: "Placeholder & Sample LLP", frmphone: "000-555-0100" }],
   tblactivity: [
